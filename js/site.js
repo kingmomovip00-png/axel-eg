@@ -24,6 +24,7 @@ function addToCart(item){
     cart.push({...item,key,quantity:Math.min(max,wanted)});
   }
   setCart(cart);
+  if(window.axelMeta)window.axelMeta.track('AddToCart',{content_ids:[String(item.productId)],content_name:item.productName||'منتج AXEL',content_type:'product',value:Number(item.unitPrice||0)*Math.min(max,wanted),currency:'EGP'});
   const button=document.querySelector("#addToCart, #offerAddToCart");
   if(button){button.classList.remove("cart-added");void button.offsetWidth;button.classList.add("cart-added");}
   showToast("تمت إضافة المنتج إلى السلة ✓");
@@ -144,7 +145,7 @@ async function home() {
 
 function count(end) { const el=$("#countdown"); if(!el||!Number.isFinite(end))return; const timer=setInterval(()=>{const x=Math.max(0,end-Date.now());const h=Math.floor(x/3600000),m=Math.floor(x%3600000/60000),s=Math.floor(x%60000/1000);el.textContent=`${String(h).padStart(2,"0")} : ${String(m).padStart(2,"0")} : ${String(s).padStart(2,"0")}`;if(!x)clearInterval(timer)},1000); }
 
-function showToast(msg, error=false) { const el=$("#siteToast"); if(!el)return; el.textContent=msg; el.classList.toggle("error",!!error); el.classList.remove("hidden"); clearTimeout(showToast.t); showToast.t=setTimeout(()=>el.classList.add("hidden"),4000); }
+function showToast(msg, error=false) { if(window.axelToast){window.axelToast(msg,error?"error":"success");return;} const el=$("#siteToast"); if(!el)return; el.textContent=msg; el.classList.toggle("error",!!error); el.classList.remove("hidden"); clearTimeout(showToast.t); showToast.t=setTimeout(()=>el.classList.add("hidden"),4000); }
 
 async function loadReviews(productId){
   const [{reviews:pr=[]},{reviews:all=[]}]=await Promise.all([publicApi(`/products/${encodeURIComponent(productId)}/reviews`),publicApi('/reviews')]);
@@ -166,7 +167,7 @@ async function product(){
     async function applyCoupon(){const code=$('#productCoupon').value.trim();if(!code){coupon='';$('#productCouponMsg').textContent='';return true}const sub=Number(p.salePrice||0)*quantity;const r=await fetch(`${API_URL}/coupons/validate?code=${encodeURIComponent(code)}&subtotal=${sub}&quantity=${quantity}&productId=${encodeURIComponent(id)}`),d=await r.json();if(!r.ok||!d.ok){coupon='';$('#productCouponMsg').textContent=d.error||'الكود غير صالح';return false}coupon=code.toUpperCase();$('#productCouponMsg').textContent=`تم تطبيق خصم ${money(d.coupon.discount)}`;return true}
     $('#applyProductCoupon').onclick=()=>applyCoupon().catch(()=>{$('#productCouponMsg').textContent='تعذر التحقق من الكود'});$('#addToCart')?.addEventListener('click',async()=>{if(!(await applyCoupon()))return;const max=Number(p.stock?.[color]?.[size]||0);addToCart({productId:id,productName:p.name||'منتج AXEL',imageUrl:images.find(x=>x.color===color)?.url||images[0]?.url||'',color,size,quantity,max,unitPrice:Number(p.salePrice||0)});});$('#buy').onclick=async()=>{if(!(await applyCoupon()))return;location.href=`checkout.html?id=${encodeURIComponent(id)}&color=${encodeURIComponent(color)}&size=${encodeURIComponent(size)}&quantity=${quantity}&coupon=${encodeURIComponent(coupon)}`};
     $('#toggleReviewForm')?.addEventListener('click',()=>{const f=$('#reviewForm');f?.classList.toggle('hidden');if($('#toggleReviewForm'))$('#toggleReviewForm').textContent=f?.classList.contains('hidden')?'إضافة مراجعة':'إغلاق المراجعة'});$('#reviewForm')?.addEventListener('submit',async e=>{e.preventDefault();const msg=$('#reviewMsg');try{const r=await fetch(`${API_URL}/reviews`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({productId:id,name:$('#reviewName').value.trim(),rating:Number($('#reviewRating').value),comment:$('#reviewComment').value.trim()})});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'تعذر إرسال التقييم');msg.textContent='تم إضافة رأيك بنجاح';$('#reviewForm').reset();await loadReviews(id)}catch(e){msg.textContent=e.message}});
-    render();await loadReviews(id);setupProductSimilar(p);
+    render();if(window.axelMeta)window.axelMeta.track('ViewContent',{content_ids:[String(id)],content_name:p.name||'منتج AXEL',content_type:'product',value:Number(p.salePrice||0),currency:'EGP'});await loadReviews(id);setupProductSimilar(p);
   }catch(e){$('#pname').textContent=e.message||'تعذر تحميل المنتج'}
 }
 

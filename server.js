@@ -601,10 +601,12 @@ app.delete("/api/admin/coupons/:id", requireAdmin, async (req,res)=>{ await db.c
 app.post("/api/orders", async (req, res) => {
   if (!requireFirebase(res)) return;
   const body=req.body||{};
-  const items=Array.isArray(body.items)&&body.items.length?body.items.map(x=>({productId:String(x.productId||""),color:String(x.color||""),size:String(x.size||""),quantity:Math.max(1,Math.min(20,Number(x.quantity)||1)),bannerId:String(x.bannerId||"")})).filter(x=>x.productId&&x.color&&x.size):[{productId:String(body.productId||""),color:String(body.color||""),size:String(body.size||""),quantity:Math.max(1,Math.min(20,Number(body.quantity)||1)),bannerId:String(body.bannerId||"")}].filter(x=>x.productId&&x.color&&x.size);
+  const items=Array.isArray(body.items)&&body.items.length?body.items.map(x=>({productId:String(x.productId||""),color:String(x.color||""),size:String(x.size||""),quantity:Math.max(1,Math.min(20,Number(x.quantity)||1)),bannerId:String(x.bannerId||""),designId:String(x.designId||"").slice(0,40),designSide:x.designSide==="back"?"back":"front",designPos:x.designPos&&typeof x.designPos==="object"?{x:cl(x.designPos.x),y:cl(x.designPos.y),s:cl(x.designPos.s)}:null})).filter(x=>x.productId&&x.color&&x.size):[{productId:String(body.productId||""),color:String(body.color||""),size:String(body.size||""),quantity:Math.max(1,Math.min(20,Number(body.quantity)||1)),bannerId:String(body.bannerId||"")}].filter(x=>x.productId&&x.color&&x.size);
   const { customerName, phone, email, address, paymentMethod = "غير محدد", couponCode = "" } = body;
   if (!items.length || !customerName || !phone || !email || !address) return res.status(400).json({ ok: false, error: "أكمل بيانات العميل والمنتجات" });
   try {
+    const designMap={};
+    for(const it of items){ if(!it.designId||designMap[it.designId])continue; const ds=await db.collection("communityDesigns").doc(it.designId).get(); const dd=ds.exists?ds.data():null; if(!dd||!["approved","private","pending"].includes(dd.status))return res.status(400).json({ok:false,error:"التصميم غير متاح"}); designMap[it.designId]=dd.imageUrl; }
     const orderCode=makeOrderCode(); let orderData;
     const orderRef=await db.runTransaction(async tx=>{
       const productRefs=items.map(i=>db.collection("products").doc(i.productId));
@@ -616,7 +618,7 @@ app.post("/api/orders", async (req, res) => {
         let unitPrice=Number(p.salePrice||0), offerApplied=false;
         if(it.bannerId){const bs=await tx.get(db.collection("banners").doc(it.bannerId));const b=bs.exists?bs.data():null;if(!b||b.active===false||String(b.productId||"")!==it.productId||Number(b.offerPrice||0)<=0)throw new Error("INVALID_BANNER_OFFER");unitPrice=Number(b.offerPrice);offerApplied=true;}
         const nextStock=structuredClone(p.stock||{}); nextStock[it.color]=nextStock[it.color]||{}; nextStock[it.color][it.size]=available-it.quantity; tx.update(productRefs[i],{stock:nextStock,updatedAt:admin.firestore.FieldValue.serverTimestamp()});
-        subtotal+=unitPrice*it.quantity; prepared.push({productId:it.productId,productName:p.name||"منتج AXEL",imageUrl:p.images?.find(x=>x.color===it.color)?.url||p.images?.[0]?.url||"",color:it.color,size:it.size,quantity:it.quantity,unitPrice,offerApplied,bannerId:it.bannerId});
+        subtotal+=unitPrice*it.quantity; prepared.push({productId:it.productId,productName:p.name||"منتج AXEL",imageUrl:p.images?.find(x=>x.color===it.color)?.url||p.images?.[0]?.url||"",color:it.color,size:it.size,quantity:it.quantity,unitPrice,offerApplied,bannerId:it.bannerId,designId:it.designId||"",designImageUrl:it.designId?designMap[it.designId]:"",designSide:it.designSide||"",designPos:it.designPos||null});
       }
       const shipping=Number(process.env.SHIPPING_PRICE||50); let discount=0,appliedCoupon="";
       if(couponCode){const code=String(couponCode).trim().toUpperCase(),cs=await tx.get(db.collection("coupons").doc(code));if(!cs.exists)throw new Error("COUPON_INVALID");const c=cs.data(),now=Date.now(),totalQty=prepared.reduce((a,x)=>a+x.quantity,0);if(c.active===false||(c.expiresAt&&new Date(c.expiresAt.toDate?c.expiresAt.toDate():c.expiresAt).getTime()<now)||(Number(c.usageLimit||0)>0&&Number(c.usedCount||0)>=Number(c.usageLimit)))throw new Error("COUPON_INVALID");if(c.phoneCoupon&&(!c.phoneHash||phoneClaimHash(phone)!==c.phoneHash))throw new Error("COUPON_PHONE_MISMATCH");if(c.emailCoupon&&(!c.emailHash||emailClaimHash(email)!==c.emailHash))throw new Error("COUPON_EMAIL_MISMATCH");if(subtotal<Number(c.minOrder||0))throw new Error("COUPON_MIN_ORDER");if(totalQty<Number(c.minQuantity||1))throw new Error("COUPON_MIN_QTY"); if(Array.isArray(c.productIds)&&c.productIds.length&&!prepared.some(x=>c.productIds.includes(x.productId)))throw new Error("COUPON_PRODUCT"); discount=c.type==='fixed'?Math.min(subtotal,Number(c.value||0)):subtotal*Math.min(100,Number(c.value||0))/100;if(Number(c.maxDiscount||0)>0)discount=Math.min(discount,Number(c.maxDiscount));discount=Math.max(0,Math.round(discount*100)/100);appliedCoupon=code;tx.update(cs.ref,{usedCount:admin.firestore.FieldValue.increment(1),updatedAt:admin.firestore.FieldValue.serverTimestamp()});}
@@ -765,6 +767,7 @@ app.patch("/api/admin/orders/:id", requireAdmin, async (req, res) => {
   if (allowedPayments.includes(req.body?.paymentStatus)) patch.paymentStatus = req.body.paymentStatus;
   patch.updatedAt = admin.firestore.FieldValue.serverTimestamp();
   await db.collection("orders").doc(req.params.id).update(patch);
+  if (patch.status === "تم التوصيل") await accrueDesignCommission(req.params.id).catch(e => console.error("commission", e.message));
   res.json({ ok: true });
 });
 
@@ -832,6 +835,127 @@ app.post("/api/paymob/webhook", async (req, res) => {
     console.error("Paymob webhook error", error.message);
     res.status(500).json({ ok: false, error: "تعذر تحديث حالة الطلب" });
   }
+});
+
+
+// ================= AXEL V30: COMMUNITY DESIGNS + SIZE/DESIGNER TOOL + META CAPI =================
+const DESIGN_COMMISSION = Number(env("DESIGN_COMMISSION", "0.07"));
+const DESIGN_SALES_CAP = Number(env("DESIGN_SALES_CAP", "10"));
+const cl = n => Math.max(0, Math.min(100, Number(n) || 0));
+const cleanTxt = (v, n) => String(v || "").replace(/[<>]/g, "").trim().slice(0, n);
+const designHits = new Map();
+const dsn = d => { const x = d.data(); return { id: d.id, ...x, createdAt: x.createdAt?.toMillis?.() || 0, updatedAt: undefined }; };
+
+app.post("/api/designs", upload.single("file"), async (req, res) => {
+  if (!requireFirebase(res)) return;
+  if (!isImageKitConfigured()) return res.status(503).json({ ok: false, error: "رفع الصور غير مفعّل" });
+  const ip = String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim(), now = Date.now();
+  const hits = (designHits.get(ip) || []).filter(t => now - t < 3600000);
+  if (hits.length >= 8) return res.status(429).json({ ok: false, error: "حاولت كتير، جرّب بعد شوية" });
+  hits.push(now); designHits.set(ip, hits);
+  const f = req.file;
+  if (!f || !/^image\/(png|jpe?g|webp)$/.test(f.mimetype)) return res.status(400).json({ ok: false, error: "ارفع صورة PNG أو JPG أو WEBP" });
+  if (f.size > 5 * 1024 * 1024) return res.status(400).json({ ok: false, error: "حجم الصورة أكبر من 5 ميجا" });
+  const b = req.body || {}, pub = b.visibility === "public";
+  const name = cleanTxt(b.name, 60), designerName = cleanTxt(b.designerName, 60), designerPhone = cleanTxt(b.designerPhone, 20);
+  if (pub && (!name || !designerName || !/^[0-9+\s-]{8,20}$/.test(designerPhone) || b.rights !== "1"))
+    return res.status(400).json({ ok: false, error: "اكتب اسم التصميم واسمك ورقم موبايلك ووافق على إقرار الحقوق" });
+  try {
+    const up = await imagekit.upload({ file: f.buffer.toString("base64"), fileName: f.originalname || "design.png", folder: "/axel/community", useUniqueFileName: true, tags: ["axel-design"] });
+    const ref = await db.collection("communityDesigns").add({
+      name: name || "تصميم خاص", imageUrl: up.url, fileId: up.fileId, visibility: pub ? "public" : "private", status: pub ? "pending" : "private",
+      designerName, designerPhone, designerEmail: cleanTxt(b.designerEmail, 120), salesCounted: 0, earnings: 0,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
+    });
+    res.status(201).json({ ok: true, id: ref.id, status: pub ? "pending" : "private" });
+  } catch (e) { console.error("design upload", e.message); res.status(500).json({ ok: false, error: "تعذر رفع التصميم" }); }
+});
+
+app.get("/api/designs", async (req, res) => {
+  if (!requireFirebase(res)) return;
+  try {
+    const snap = await db.collection("communityDesigns").where("status", "==", "approved").limit(80).get();
+    const designs = snap.docs.map(dsn).sort((a, b) => b.createdAt - a.createdAt).map(x => ({ id: x.id, name: x.name, imageUrl: x.imageUrl, designerName: x.designerName }));
+    res.json({ ok: true, designs });
+  } catch { res.status(500).json({ ok: false, error: "تعذر تحميل التصميمات" }); }
+});
+
+app.get("/api/admin/designs", requireAdmin, async (req, res) => {
+  try {
+    const [ds, os] = await Promise.all([db.collection("communityDesigns").where("visibility", "==", "public").limit(300).get(), db.collection("orders").orderBy("createdAt", "desc").limit(150).get()]);
+    const designs = ds.docs.map(dsn).sort((a, b) => b.createdAt - a.createdAt);
+    const orders = os.docs.map(d => ({ id: d.id, ...d.data() })).filter(o => (o.items || []).some(i => i.designId))
+      .map(o => ({ id: o.id, orderCode: o.orderCode, status: o.status, paymentStatus: o.paymentStatus, customerName: o.customerName, phone: o.phone, items: (o.items || []).filter(i => i.designId) }));
+    res.json({ ok: true, designs, orders, commission: DESIGN_COMMISSION, cap: DESIGN_SALES_CAP });
+  } catch (e) { console.error(e.message); res.status(500).json({ ok: false, error: "تعذر التحميل" }); }
+});
+
+app.patch("/api/admin/designs/:id", requireAdmin, async (req, res) => {
+  const st = req.body?.status;
+  if (!["approved", "rejected"].includes(st)) return res.status(400).json({ ok: false, error: "حالة غير صالحة" });
+  await db.collection("communityDesigns").doc(req.params.id).update({ status: st, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+  res.json({ ok: true });
+});
+
+// Commission: 7% of item value, only for the first 10 units sold per approved public design, accrued once when the order is delivered.
+async function accrueDesignCommission(orderId) {
+  const oref = db.collection("orders").doc(orderId);
+  await db.runTransaction(async tx => {
+    const os = await tx.get(oref); if (!os.exists) return;
+    const o = os.data(); if (o.commissionProcessed) return;
+    const lines = (o.items || []).filter(i => i.designId); if (!lines.length) return;
+    const refs = lines.map(i => db.collection("communityDesigns").doc(i.designId));
+    const snaps = []; for (const r of refs) snaps.push(await tx.get(r));
+    const acc = {}, rec = [];
+    lines.forEach((l, i) => {
+      const s = snaps[i]; if (!s.exists) return; const d = s.data(); if (d.status !== "approved") return;
+      const cur = acc[l.designId] || { sold: Number(d.salesCounted || 0), earn: Number(d.earnings || 0), ref: refs[i] };
+      const units = Math.min(Math.max(0, DESIGN_SALES_CAP - cur.sold), Number(l.quantity || 1));
+      acc[l.designId] = cur; if (units <= 0) return;
+      const amount = Math.round(units * Number(l.unitPrice || 0) * DESIGN_COMMISSION * 100) / 100;
+      cur.sold += units; cur.earn = Math.round((cur.earn + amount) * 100) / 100; rec.push({ designId: l.designId, units, amount });
+    });
+    for (const id in acc) tx.update(acc[id].ref, { salesCounted: acc[id].sold, earnings: acc[id].earn, updatedAt: admin.firestore.FieldValue.serverTimestamp() });
+    tx.update(oref, { commissionProcessed: true, commissions: rec });
+  });
+}
+
+// ---------- META CONVERSIONS API (server-side, deduplicated with the browser Pixel by event_id) ----------
+const META_PIXEL_ID = env("META_PIXEL_ID", "1666203224961839");
+const sha = v => crypto.createHash("sha256").update(String(v || "").trim().toLowerCase()).digest("hex");
+const egPhone = p => { let d = String(p || "").replace(/\D/g, ""); if (d.startsWith("0")) d = "20" + d.slice(1); return d; };
+const CAPI_EVENTS = ["ViewContent", "AddToCart", "InitiateCheckout", "Purchase", "CustomizeProduct"];
+function pickCd(c) {
+  c = c && typeof c === "object" ? c : {}; const o = {};
+  if (Number.isFinite(Number(c.value))) o.value = Number(c.value);
+  o.currency = "EGP"; if (c.content_name) o.content_name = cleanTxt(c.content_name, 120); if (c.content_type) o.content_type = "product";
+  if (Array.isArray(c.content_ids)) o.content_ids = c.content_ids.slice(0, 30).map(String);
+  if (Array.isArray(c.contents)) o.contents = c.contents.slice(0, 30).map(x => ({ id: String(x.id), quantity: Number(x.quantity || 1) }));
+  if (c.num_items) o.num_items = Number(c.num_items) || 1; return o;
+}
+app.post("/api/meta/event", async (req, res) => {
+  const token = env("META_CAPI_TOKEN"); if (!token) return res.json({ ok: false, skipped: true });
+  try {
+    const b = req.body || {}; if (!CAPI_EVENTS.includes(b.event_name) || !b.event_id) return res.status(400).json({ ok: false });
+    const user = { client_ip_address: String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim(), client_user_agent: String(req.headers["user-agent"] || "") };
+    if (b.fbp) user.fbp = String(b.fbp).slice(0, 120); if (b.fbc) user.fbc = String(b.fbc).slice(0, 200);
+    const cd = pickCd(b.custom_data);
+    if (b.event_name === "Purchase") {
+      if (!requireFirebase(res)) return;
+      const snap = await db.collection("orders").where("orderCode", "==", String(b.order_id || "")).limit(1).get();
+      if (snap.empty) return res.status(404).json({ ok: false });
+      const o = snap.docs[0].data();
+      if (!(o.paymentStatus === "paid" || o.paymentMethod === "cod") || o.status === "ملغي") return res.json({ ok: false });
+      user.em = [sha(o.email)]; user.ph = [sha(egPhone(o.phone))]; user.country = [sha("eg")];
+      const it = o.items || [];
+      Object.assign(cd, { value: Number(o.total || 0), currency: "EGP", order_id: o.orderCode, content_type: "product", content_ids: it.map(i => String(i.productId)), contents: it.map(i => ({ id: String(i.productId), quantity: Number(i.quantity || 1) })), num_items: it.reduce((a, i) => a + Number(i.quantity || 0), 0) });
+    }
+    const payload = { data: [{ event_name: b.event_name, event_time: Math.floor(Date.now() / 1000), event_id: String(b.event_id), action_source: "website", event_source_url: String(b.url || "").slice(0, 500), user_data: user, custom_data: cd }] };
+    if (env("META_TEST_EVENT_CODE")) payload.test_event_code = env("META_TEST_EVENT_CODE");
+    const r = await fetch(`https://graph.facebook.com/${env("META_GRAPH_VERSION", "v21.0")}/${META_PIXEL_ID}/events?access_token=${encodeURIComponent(token)}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    if (!r.ok) console.error("CAPI", r.status, await r.text());
+    res.json({ ok: r.ok });
+  } catch (e) { console.error("CAPI error", e.message); res.status(500).json({ ok: false }); }
 });
 
 app.use(express.static(__dirname, { index: "index.html", extensions: ["html"], setHeaders(res){ res.setHeader("Cache-Control", "no-cache, must-revalidate"); } }));
