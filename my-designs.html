@@ -1,0 +1,42 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1d1d1b"><title>تصاميمي | AXEL</title>
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="stylesheet" href="css/style.css"><link rel="stylesheet" href="css/ux.css"><link rel="stylesheet" href="css/spatial.css">
+<script>document.documentElement.classList.add("ax-in")</script>
+<script src="js/meta-pixel.js"></script><script src="js/toast.js"></script>
+<style>
+.md-head{padding:14px 0 8px}.md-head h1{margin:4px 0 6px}.md-head p{margin:0;color:var(--muted)}
+.md-new{display:none;margin:12px 0;padding:14px 16px;border-radius:14px;background:#3caeb81a;border:1px solid #3caeb866}
+.md-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;padding:14px 0 10px}
+.md-card{border-radius:18px;overflow:hidden;background:#ffffff08;border:1px solid var(--line);display:flex;flex-direction:column;animation:axUp .5s var(--ax-ease) both;transition:transform .3s,border-color .3s}.md-card:hover{transform:translateY(-3px);border-color:var(--blue)}
+.md-img{aspect-ratio:1;background:radial-gradient(120% 90% at 50% 30%,#2b2f36,#121316);display:grid;place-items:center}.md-img img{width:100%;height:100%;object-fit:contain;padding:14px}
+.md-body{padding:14px;display:flex;flex-direction:column;gap:8px;flex:1}.md-body b{font-size:16px}
+.md-chip{align-self:flex-start;font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}.md-chip.ok{color:#7ee2a8;border-color:#7ee2a855;background:#7ee2a812}.md-chip.wait{color:#ffd37a;border-color:#ffd37a55;background:#ffd37a12}.md-chip.no{color:#ff9ba0;border-color:#ff9ba055;background:#ff9ba012}
+.md-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.md-stats div{padding:8px;border-radius:10px;background:#ffffff0a;text-align:center;font-size:12px;color:var(--muted)}.md-stats b{display:block;color:var(--text);font-size:16px;margin-top:2px}
+.md-actions{display:flex;gap:8px;margin-top:auto}.md-actions .btn{flex:1;font-size:13px;padding:9px 6px;text-align:center}
+.md-empty{text-align:center;padding:50px 16px;color:var(--muted)}.md-empty h2{color:var(--text)}
+.md-note{color:var(--muted);font-size:13px;padding:6px 0 40px}
+</style></head>
+<body><div class="inner-topbar"><button class="page-back" type="button" onclick="if(history.length>1)history.back();else location.href='index.html'" aria-label="رجوع">‹</button></div>
+<main class="container">
+<div class="md-head"><span class="eyebrow">MY DESIGNS</span><h1>تصاميمي</h1><p>كل التصاميم اللي رفعتها أو نشرتها، وحالة كل واحد وأرباحك منه.</p></div>
+<div id="mdNew" class="md-new">وصل تصميمك ✓ هنراجعه وينزل على الموقع بعد الموافقة، وتقدر تتابع حالته من هنا.</div>
+<div id="mdList" class="md-grid"></div>
+<p class="md-note">التصاميم محفوظة على المتصفح ده. لو غيّرت الجهاز أو مسحت بيانات المتصفح مش هتظهر هنا.</p>
+</main>
+<script>
+(function(){
+var API=(window.AXEL_BACKEND_URL||'')+'/api',KEY='axelMyDesigns',list=document.getElementById('mdList');
+function ids(){try{var a=JSON.parse(localStorage.getItem(KEY)||'[]');return Array.isArray(a)?a:[]}catch(e){return[]}}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+if(/[?&]new=1/.test(location.search))document.getElementById('mdNew').style.display='block';
+function empty(){list.innerHTML='<div class="md-empty" style="grid-column:1/-1"><h2>لسه ما رفعتش تصميم</h2><p>صمّم أول تيشيرت ليك وانشره واكسب من مبيعاته.</p><a class="btn" href="design.html">ابدأ التصميم</a></div>'}
+var S={approved:['ok','منشور على الموقع ✓'],pending:['wait','قيد المراجعة'],rejected:['no','مرفوض'],private:['','خاص (للطلب فقط)']};
+function card(x,i){var st=S[x.status]||['',x.status||''],pub=x.status==='approved';
+ return'<article class="md-card" style="animation-delay:'+Math.min(i,8)*60+'ms"><div class="md-img"><img loading="lazy" src="'+esc(x.imageUrl)+'" alt=""></div><div class="md-body"><b>'+esc(x.name)+'</b><span class="md-chip '+st[0]+'">'+st[1]+'</span>'+
+ (pub?'<div class="md-stats"><div>المبيعات<b>'+x.salesCounted+' / 10</b></div><div>أرباحك<b>'+x.earnings+' ج.م</b></div></div>':'')+
+ '<div class="md-actions"><a class="btn" href="design.html?d='+encodeURIComponent(x.id)+'">جرّبه على تيشيرت</a><button type="button" class="btn secondary" data-rm="'+esc(x.id)+'">إزالة</button></div></div></article>'}
+function load(){var a=ids();if(!a.length)return empty();
+ fetch(API+'/designs/mine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ids:a})}).then(function(r){return r.json()}).then(function(j){var l=j.designs||[];if(!l.length)return empty();list.innerHTML=l.map(card).join('')}).catch(function(){list.innerHTML='<p class="md-empty" style="grid-column:1/-1">تعذر تحميل التصاميم، جرّب تاني.</p>'})}
+list.addEventListener('click',function(e){var b=e.target.closest('[data-rm]');if(!b)return;if(!confirm('إزالة التصميم من القائمة دي؟ (مش هيتحذف من الموقع)'))return;localStorage.setItem(KEY,JSON.stringify(ids().filter(function(x){return x!==b.dataset.rm})));load()});
+load();
+})();
+</script></body></html>

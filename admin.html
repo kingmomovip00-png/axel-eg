@@ -14,7 +14,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png?v=20261112b">
 <link rel="icon" type="image/png" sizes="512x512" href="/favicon.png?v=20261112b">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=20261112b">
-</head>
+<style>.bd-stage{position:relative;width:100%;max-width:560px;aspect-ratio:2.35/1;border-radius:14px;overflow:hidden;background:#000;border:1px solid #333;cursor:crosshair;touch-action:none}.bd-stage #bdMedia{position:absolute;inset:0}.bd-stage img,.bd-stage video{width:100%;height:100%;display:block;pointer-events:none}.bd-stage .bd-empty{position:absolute;inset:0;display:grid;place-items:center;color:#888;font-size:13px}#bdDot{position:absolute;width:18px;height:18px;border:2px solid #3caeb8;border-radius:50%;background:#3caeb855;transform:translate(-50%,-50%);pointer-events:none;box-shadow:0 0 0 2px #0008}</style></head>
 <body class="ax-admin">
   <header class="ax-header">
     <div class="ax-header-row">
@@ -127,7 +127,16 @@
           <h2>إضافة بانر جديد</h2>
           <div class="ax-grid two"><label>نوع العرض <select id="bannerMediaType"><option value="video">فيديو رئيسي</option><option value="image">صورة البانر الثاني</option></select></label><label>المنتج المرتبط <select id="bannerProduct"><option value="">بدون منتج</option></select></label><label>سعر العرض <input id="bannerOfferPrice" type="number" min="1" placeholder="مثال 399"></label><label>لون العرض (اختياري) <input id="bannerOfferColor" placeholder="اختياري"></label></div>
           <label class="ax-file-label">اختيار صورة أو فيديو <input id="bannerFile" type="file" accept="image/*,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.avif,.mp4,.webm,.mov"></label>
-          <div id="bannerPreview" class="ax-banner-preview"></div>
+          <div id="bdBox" class="bd-box"><h3 style="margin:14px 0 8px">التحكم في المظهر</h3>
+<div class="ax-grid two">
+<label id="bdSlotWrap">مكان البانر <select id="bdSlot"><option value="second">بانر 2 (بعد الجريد الأول)</option><option value="third">بانر 3 (قبل أرشيف الصيف)</option></select></label>
+<label>شكل العرض <select id="bdFit"><option value="cover">ملء الإطار (قص الزيادة)</option><option value="contain">الصورة كاملة</option></select></label>
+<label>ارتفاع الإطار <select id="bdAspect"><option value="auto">الافتراضي (عريض)</option><option value="std">متوسط 16:9</option><option value="tall">طويل 4:3</option><option value="square">مربع 1:1</option></select></label>
+<label>تكبير <input id="bdZoom" type="range" min="100" max="250" value="100"></label></div>
+<div id="bdStage" class="bd-stage"><div id="bdMedia"></div><i id="bdDot"></i></div>
+<p class="ax-help" style="margin:6px 0 10px">المعاينة بتطابق شكل الموقع. اضغط أو اسحب على المعاينة لتحديد نقطة التركيز (اللي هتفضل ظاهرة لما الصورة تتقص أو تتكبّر).</p>
+<div id="bdEditBar" hidden style="display:none;gap:8px;margin-bottom:10px"><button id="bdSave" type="button" class="ax-btn ax-btn-primary">حفظ المظهر</button><button id="bdCancel" type="button" class="ax-btn ax-btn-light">إلغاء التعديل</button></div></div>
+<div id="bannerPreview" class="ax-banner-preview" style="display:none"></div>
           <button id="uploadBanner" type="button" class="ax-btn ax-btn-primary">رفع الفيديو</button>
           <div class="ax-progress"><i id="bannerProgress"></i></div>
           <p id="bannerMessage" class="ax-inline-message"></p>

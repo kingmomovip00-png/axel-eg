@@ -140,10 +140,52 @@ async function notifyTelegram(order) {
     catch(error) { console.error("Telegram QR coupon notification failed:", error.message); }
     return;
   }
+  if (order.type === "design" && order.text) {
+    try {
+      if (order.imageUrl) {
+        const r = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chatId,photo:order.imageUrl,caption:String(order.text).slice(0,1000)})});
+        if (r.ok) return;
+      }
+      await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:chatId,text:`${order.text}${order.imageUrl ? "\n" + order.imageUrl : ""}`})});
+    } catch(error) { console.error("Telegram design notification failed:", error.message); }
+    return;
+  }
   const items = Array.isArray(order.items) && order.items.length ? order.items : [{productName:order.productName,color:order.color,size:order.size,quantity:order.quantity}];
   const itemText = items.map((it,i)=>`${i+1}) ${it.productName||"منتج AXEL"} — ${it.color||""} — ${it.size||""} × ${Number(it.quantity||1)}`).join("\n");
   const text = ["🛍️ طلب جديد - AXEL",`رقم الطلب: ${order.orderCode}`,`العميل: ${order.customerName}`,`الهاتف: ${order.phone}`,`المنتجات:\n${itemText}`,`الإجمالي: ${order.total} جنيه`,`الخصم: ${order.discount||0} جنيه`,order.couponCode?`الكوبون: ${order.couponCode}`:"",`طريقة الدفع: ${order.paymentMethod}`,`حالة الدفع: ${order.paymentStatus}`,`العنوان: ${order.address}`].filter(Boolean).join("\n");
   try { const imageUrl=String(order.imageUrl||items[0]?.imageUrl||"").trim(); const endpoint=imageUrl?"sendPhoto":"sendMessage"; const body=imageUrl?{chat_id:chatId,photo:imageUrl,caption:text}:{chat_id:chatId,text}; await fetch(`https://api.telegram.org/bot${token}/${endpoint}`,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}); } catch(error){ console.error("Telegram notification failed:",error.message); }
+}
+
+// ---- WhatsApp order confirmation (Meta WhatsApp Cloud API). Never blocks or breaks an order. ----
+function waPhone(p) {
+  let d = String(p || "").replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("0")) d = "20" + d.slice(1);
+  else if (d.length === 10 && d.startsWith("1")) d = "20" + d;
+  return /^\d{10,15}$/.test(d) ? d : "";
+}
+async function notifyWhatsApp(order) {
+  const token = process.env.WHATSAPP_TOKEN, phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!token || !phoneId) return;
+  try {
+    const to = waPhone(order.phone);
+    if (!to) { console.error("WhatsApp skipped: invalid phone for order", order.orderCode); return; }
+    const clean = v => String(v == null ? "" : v).replace(/[\r\n\t]+/g, " ").trim().slice(0, 60) || "-";
+    const body = {
+      messaging_product: "whatsapp", to, type: "template",
+      template: {
+        name: process.env.WHATSAPP_TEMPLATE_NAME || "order_confirmation",
+        language: { code: process.env.WHATSAPP_TEMPLATE_LANG || "ar" },
+        components: [{ type: "body", parameters: [
+          { type: "text", text: clean(order.customerName) },
+          { type: "text", text: clean(order.orderCode) },
+          { type: "text", text: clean(`${order.total} جنيه`) }
+        ] }]
+      }
+    };
+    const r = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, { method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) console.error("WhatsApp send failed:", r.status, (await r.text()).slice(0, 300));
+  } catch (error) { console.error("WhatsApp notification failed:", error.message); }
 }
 
 app.get("/api/health", (req, res) => {
@@ -417,6 +459,11 @@ app.delete("/api/admin/products/:id", requireAdmin, async (req, res) => {
   }
 });
 
+function cleanBannerDesign(d) {
+  d = d && typeof d === "object" ? d : {};
+  const n = (v, a, b, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, Math.round(v))) : def; };
+  return { fit: d.fit === "contain" ? "contain" : "cover", aspect: ["std", "tall", "square"].includes(d.aspect) ? d.aspect : "auto", zoom: n(d.zoom, 100, 250, 100), x: n(d.x, 0, 100, 50), y: n(d.y, 0, 100, 50) };
+}
 app.get("/api/admin/banners", requireAdmin, async (req, res) => {
   const snap = await db.collection("banners").get();
   res.json({ ok: true, banners: snap.docs.map(serializeDoc) });
@@ -429,11 +476,16 @@ app.post("/api/admin/banners", requireAdmin, async (req, res) => {
   const price = Number(b.offerPrice || 0);
   if (b.productId && price <= 0) return res.status(400).json({ ok: false, error: "أدخل سعر العرض للمنتج المرتبط بالفيديو" });
   if (b.productId) { const p = await db.collection("products").doc(String(b.productId)).get(); if (!p.exists) return res.status(400).json({ ok: false, error: "المنتج المرتبط بالفيديو غير موجود" }); }
-  const ref = await db.collection("banners").add({ imageUrl: mediaType === "image" ? mediaUrl : "", mediaUrl, videoUrl: mediaType === "video" ? mediaUrl : "", mediaType, fileId: b.fileId || "", productId: b.productId || "", offerPrice: price, offerColor: String(b.offerColor || ""), active: true, createdAt: admin.firestore.FieldValue.serverTimestamp() });
+  const ref = await db.collection("banners").add({ slot: b.slot === "third" ? "third" : "second", design: cleanBannerDesign(b.design), imageUrl: mediaType === "image" ? mediaUrl : "", mediaUrl, videoUrl: mediaType === "video" ? mediaUrl : "", mediaType, fileId: b.fileId || "", productId: b.productId || "", offerPrice: price, offerColor: String(b.offerColor || ""), active: true, createdAt: admin.firestore.FieldValue.serverTimestamp() });
   res.status(201).json({ ok: true, id: ref.id });
 });
 app.patch("/api/admin/banners/:id", requireAdmin, async (req, res) => {
-  await db.collection("banners").doc(req.params.id).update({ active: req.body?.active !== false });
+  const bb = req.body || {}, upd = {};
+  if ("active" in bb) upd.active = bb.active !== false;
+  if ("design" in bb) upd.design = cleanBannerDesign(bb.design);
+  if ("slot" in bb) upd.slot = bb.slot === "third" ? "third" : "second";
+  if (!Object.keys(upd).length) return res.status(400).json({ ok: false, error: "لا توجد تعديلات" });
+  await db.collection("banners").doc(req.params.id).update(upd);
   res.json({ ok: true });
 });
 app.delete("/api/admin/banners/:id", requireAdmin, async (req, res) => {
@@ -670,7 +722,7 @@ app.post("/api/kashier/webhook", async (req,res)=>{
     else if((status==="FAILURE"||status==="REJECTED"||status==="VOIDED"||status==="REVERSED") && order.paymentStatus !== "paid"){patch.paymentStatus="failed";patch.status="ملغي";}
     await ref.update(patch);
     // Notify only once, and only after Kashier confirms SUCCESS. Never notify for pending/failed payments.
-    if(shouldNotifyPaid) await notifyTelegram({...order,...patch,paymentStatus:"paid",id:ref.id});
+    if(shouldNotifyPaid){ const paidOrder={...order,...patch,paymentStatus:"paid",id:ref.id}; await notifyTelegram(paidOrder); await notifyWhatsApp(paidOrder); }
     return res.sendStatus(200);
   }catch(e){console.error("Kashier webhook error",e.message);return res.sendStatus(500);}
 });
@@ -829,7 +881,7 @@ app.post("/api/paymob/webhook", async (req, res) => {
       tx.update(orderRef, patch);
     });
     // Telegram is for confirmed paid orders only; failed/pending attempts must not trigger a new-order message.
-    if (changed && success) await notifyTelegram({ ...current, paymentStatus: "paid", status: current.status });
+    if (changed && success) { const paidOrder = { ...current, paymentStatus: "paid", status: current.status }; await notifyTelegram(paidOrder); await notifyWhatsApp(paidOrder); }
     res.json({ ok: true, received: true });
   } catch (error) {
     console.error("Paymob webhook error", error.message);
@@ -857,7 +909,7 @@ app.post("/api/designs", upload.single("file"), async (req, res) => {
   if (!f || !/^image\/(png|jpe?g|webp)$/.test(f.mimetype)) return res.status(400).json({ ok: false, error: "ارفع صورة PNG أو JPG أو WEBP" });
   if (f.size > 5 * 1024 * 1024) return res.status(400).json({ ok: false, error: "حجم الصورة أكبر من 5 ميجا" });
   const b = req.body || {}, pub = b.visibility === "public";
-  const name = cleanTxt(b.name, 60), designerName = cleanTxt(b.designerName, 60), designerPhone = cleanTxt(b.designerPhone, 20);
+  const name = cleanTxt(b.name, 60), designerName = cleanTxt(b.designerName, 60), designerPhone = cleanTxt(b.designerPhone, 20), designerEmail = cleanTxt(b.designerEmail, 120);
   if (pub && (!name || !designerName || !/^[0-9+\s-]{8,20}$/.test(designerPhone) || b.rights !== "1"))
     return res.status(400).json({ ok: false, error: "اكتب اسم التصميم واسمك ورقم موبايلك ووافق على إقرار الحقوق" });
   try {
@@ -867,6 +919,7 @@ app.post("/api/designs", upload.single("file"), async (req, res) => {
       designerName, designerPhone, designerEmail: cleanTxt(b.designerEmail, 120), salesCounted: 0, earnings: 0,
       createdAt: admin.firestore.FieldValue.serverTimestamp(), updatedAt: admin.firestore.FieldValue.serverTimestamp()
     });
+    if (pub) await notifyTelegram({ type: "design", imageUrl: up.url, text: ["🎨 تصميم جديد من عميل - AXEL", `اسم التصميم: ${name}`, `المصمم: ${designerName}`, `الموبايل: ${designerPhone}`, designerEmail ? `الإيميل: ${designerEmail}` : "", `رقم التصميم: ${ref.id}`, "الحالة: في انتظار مراجعتك (designs-admin.html)"].filter(Boolean).join("\n") });
     res.status(201).json({ ok: true, id: ref.id, status: pub ? "pending" : "private" });
   } catch (e) { console.error("design upload", e.message); res.status(500).json({ ok: false, error: "تعذر رفع التصميم" }); }
 });
@@ -878,6 +931,17 @@ app.get("/api/designs", async (req, res) => {
     const designs = snap.docs.map(dsn).sort((a, b) => b.createdAt - a.createdAt).map(x => ({ id: x.id, name: x.name, imageUrl: x.imageUrl, designerName: x.designerName }));
     res.json({ ok: true, designs });
   } catch { res.status(500).json({ ok: false, error: "تعذر تحميل التصميمات" }); }
+});
+
+app.post("/api/designs/mine", async (req, res) => {
+  if (!requireFirebase(res)) return;
+  try {
+    const ids = [...new Set((Array.isArray(req.body?.ids) ? req.body.ids : []).map(x => String(x || "")).filter(x => /^[A-Za-z0-9]{10,40}$/.test(x)))].slice(0, 40);
+    if (!ids.length) return res.json({ ok: true, designs: [] });
+    const snaps = await db.getAll(...ids.map(id => db.collection("communityDesigns").doc(id)));
+    const designs = snaps.filter(x => x.exists).map(dsn).sort((a, b) => b.createdAt - a.createdAt).map(x => ({ id: x.id, name: x.name, imageUrl: x.imageUrl, status: x.status, visibility: x.visibility, salesCounted: Number(x.salesCounted || 0), earnings: Number(x.earnings || 0), createdAt: x.createdAt }));
+    res.json({ ok: true, designs });
+  } catch (e) { console.error("designs mine", e.message); res.status(500).json({ ok: false, error: "تعذر تحميل تصاميمك" }); }
 });
 
 app.get("/api/admin/designs", requireAdmin, async (req, res) => {

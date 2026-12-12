@@ -31,9 +31,10 @@
 
 <main>
   <div class="container">
-
-    <section id="homeCoupon" class="home-coupon hidden reveal-section"><div><span class="eyebrow">SPECIAL COUPON</span><h2 id="homeCouponTitle"></h2><p id="homeCouponText"></p></div><div class="home-coupon-code"><b id="homeCouponCode"></b><button id="copyHomeCoupon" type="button">نسخ الكود</button></div></section>
-
+    <section class="hero banner-frame" aria-label="عروض AXEL">
+      <div id="bannerOne" class="banner-stage"></div>
+      <div class="banner-dots" id="bannerDotsOne" aria-hidden="true"></div>
+    </section>
 
     <section id="designs" class="section reveal-section">
       <div class="section-heading">
@@ -46,12 +47,6 @@
       <div id="productsDesigns" class="product-rail" tabindex="0" aria-label="التصميمات الحالية"></div>
     </section>
 
-    <section class="hero banner-frame" aria-label="عروض AXEL">
-      <div id="bannerOne" class="banner-stage"></div>
-      <div class="banner-dots" id="bannerDotsOne" aria-hidden="true"></div>
-    </section>
-
-
     <section class="mid-banner banner-frame reveal-section" aria-label="بانر AXEL الثاني">
       <div id="bannerTwo" class="banner-stage"></div>
       <div class="banner-dots" id="bannerDotsTwo" aria-hidden="true"></div>
@@ -59,10 +54,15 @@
 
     <section id="all-designs" class="section reveal-section">
       <div class="section-heading">
-        <div><span class="eyebrow"></span><h2>التصميمات والأنمي</h2></div>
+        <div><span class="eyebrow"></span><h2>وصل حديثاً</h2></div>
         <div class="slider-controls" aria-label="التحكم"><button type="button" class="slider-btn" data-slider="productsMixed" data-dir="next" aria-label="التالي">‹</button><button type="button" class="slider-btn" data-slider="productsMixed" data-dir="prev" aria-label="السابق">›</button></div>
       </div>
       <div id="productsMixed" class="product-grid-mixed"></div>
+    </section>
+
+    <section class="mid-banner banner-frame reveal-section hidden" aria-label="بانر AXEL الثالث">
+      <div id="bannerThree" class="banner-stage"></div>
+      <div class="banner-dots" id="bannerDotsThree" aria-hidden="true"></div>
     </section>
 
     <section id="anime" class="section reveal-section">
@@ -73,17 +73,42 @@
       <div id="productsAnime" class="product-grid-anime"></div>
     </section>
 
+    <section id="homeCoupon" class="home-coupon hidden reveal-section"><div><span class="eyebrow">SPECIAL COUPON</span><h2 id="homeCouponTitle"></h2><p id="homeCouponText"></p></div><div class="home-coupon-code"><b id="homeCouponCode"></b><button id="copyHomeCoupon" type="button">نسخ الكود</button></div></section>
 
     <section id="offer" class="offer hidden reveal-section">
       <div><span class="eyebrow">LIMITED OFFER</span><h2 id="offerTitle"></h2></div>
       <div id="countdown" class="countdown"></div>
     </section>
+
+
+    
+
+
+    
+
+    
+
+
+    
+
+    
+
+    
+
+
+    
   </div>
 </main>
 
 <section class="reviews-section container" id="reviewsHome"><div class="section-heading"><div><span class="eyebrow"></span><h2>آراء العملاء</h2></div></div><div id="homeReviews" class="reviews-list"></div></section>
 
-<section class="container" style="padding:34px 0"><div class="offer" style="text-align:center"><span class="eyebrow">CREATE &amp; EARN</span><h2 style="margin:6px 0 10px">صمّم تيشيرتك بنفسك</h2><p style="color:var(--muted)">ارفع تصميمك، اختار مكانه على التيشيرت، وانشره على الموقع واكسب 7% من أول 10 بيعات.</p><a class="btn" href="design.html">ابدأ التصميم</a></div></section><footer class="footer">
+<section class="container" style="padding:34px 0"><div class="offer" style="text-align:center"><span class="eyebrow">CREATE &amp; EARN</span><h2 style="margin:6px 0 10px">صمّم تيشيرتك بنفسك</h2><p style="color:var(--muted)">ارفع تصميمك، اختار مكانه على التيشيرت، وانشره على الموقع واكسب 7% من أول 10 بيعات.</p><a class="btn" href="design.html">ابدأ التصميم</a> <a class="btn secondary" href="my-designs.html">تصاميمي</a></div></section><section id="customerDesigns" class="container section reveal-section hidden" aria-label="تصميمات العملاء">
+  <div class="section-heading"><div><span class="eyebrow">COMMUNITY</span><h2>تصميمات العملاء</h2></div>
+    <div class="slider-controls" aria-label="التحكم"><button type="button" class="slider-btn" data-slider="productsCustomers" data-dir="next" aria-label="التالي">‹</button><button type="button" class="slider-btn" data-slider="productsCustomers" data-dir="prev" aria-label="السابق">›</button></div>
+  </div>
+  <div id="productsCustomers" class="customer-grid"></div>
+</section>
+<footer class="footer">
   <div class="container footer-inner">
     <div class="footer-brand"><img src="assets/logo/logo.png" class="footer-logo" alt="AXEL"></div>
     <div class="socials" aria-label="روابط AXEL">

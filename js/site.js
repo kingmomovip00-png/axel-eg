@@ -66,6 +66,19 @@ function renderBanner(target, banner, index) {
     ? `<video src="${escapeHtml(mediaUrl)}" autoplay muted playsinline preload="metadata"></video>`
     : `<img src="${escapeHtml(mediaUrl)}" alt="AXEL" decoding="async">`;
   target.innerHTML = `<a href="${escapeHtml(href)}" aria-label="عرض المنتج">${media}</a>`;
+  applyBannerDesign(target, banner.design);
+}
+function applyBannerDesign(target, dz) {
+  const d = dz && typeof dz === "object" ? dz : {};
+  const num = (v, a, b, def) => { v = Number(v); return Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : def; };
+  const ar = ["std","tall","square"].includes(d.aspect) ? d.aspect : "";
+  if (ar) target.setAttribute("data-ar", ar); else target.removeAttribute("data-ar");
+  const m = target.querySelector("img,video"); if (!m) return;
+  const x = num(d.x, 0, 100, 50), y = num(d.y, 0, 100, 50), z = num(d.zoom, 100, 250, 100) / 100;
+  m.style.objectFit = d.fit === "contain" ? "contain" : "cover";
+  m.style.objectPosition = `${x}% ${y}%`;
+  m.style.transformOrigin = `${x}% ${y}%`;
+  m.style.transform = z > 1 ? `scale(${z})` : "";
 }
 
 function setupVideoHero(videos) {
@@ -96,14 +109,19 @@ function setupVideoHero(videos) {
   show();
 }
 
-function setupSecondBanner(banners) {
-  const list = shuffle((banners || []).filter(b => b && b.mediaType !== "video" && b.imageUrl));
-  const target = $("#bannerTwo");
-  if (!target) return;
-  if (!list.length) { target.innerHTML = ""; return; }
+function setupImageSlot(targetId, list) {
+  const target = $(targetId); if (!target) return;
+  const wrap = target.closest(".mid-banner");
+  if (!list.length) { target.innerHTML = ""; if (wrap) wrap.classList.add("hidden"); return; }
+  if (wrap) wrap.classList.remove("hidden");
   let i = Math.floor(Math.random() * list.length);
   renderBanner(target, list[i], i);
-  if (list.length > 1) setInterval(() => { i=(i+1)%list.length; renderBanner(target,list[i],i); }, 4000);
+  if (list.length > 1) setInterval(() => { i = (i + 1) % list.length; renderBanner(target, list[i], i); }, 4000);
+}
+function setupSecondBanner(banners) {
+  const imgs = (banners || []).filter(b => b && b.mediaType !== "video" && b.imageUrl);
+  setupImageSlot("#bannerTwo", shuffle(imgs.filter(b => b.slot !== "third")));
+  setupImageSlot("#bannerThree", shuffle(imgs.filter(b => b.slot === "third")));
 }
 
 function setupBanners(banners) {
@@ -121,6 +139,14 @@ function setupSeeMore(){
   $$('[data-more-target]').forEach(btn=>{const target=document.getElementById(btn.dataset.moreTarget);if(!target || btn.dataset.moreTarget==='productsDesigns')return;const cards=[...target.children].filter(x=>x.classList.contains('card'));const limit=6; if(cards.length<=limit){btn.classList.add('hidden');return;} cards.forEach((c,i)=>c.classList.toggle('more-hidden',i>=limit));btn.onclick=()=>{const hidden=cards.some(c=>c.classList.contains('more-hidden'));cards.forEach(c=>c.classList.toggle('more-hidden',!hidden));btn.textContent=hidden?'عرض المزيد':'عرض أقل';};});
 }
 
+async function loadCustomerDesigns(){
+  const sec=$("#customerDesigns"),rail=$("#productsCustomers");if(!sec||!rail)return;
+  try{
+    const {designs}=await publicApi("/designs");const list=(designs||[]).filter(x=>x&&x.imageUrl);if(!list.length)return;
+    rail.innerHTML=shuffle(list).map((x,i)=>`<a class="card product-card reveal-card cd-card" style="--delay:${Math.min(i,8)*55}ms" href="design.html?d=${encodeURIComponent(x.id)}"><div class="card-media cd-media"><img loading="lazy" decoding="async" src="${escapeHtml(x.imageUrl)}" alt="${escapeHtml(x.name||"تصميم")}"></div><div class="card-body"><b>${escapeHtml(x.name||"تصميم")}</b><div class="price cd-by">تصميم: ${escapeHtml(x.designerName||"AXEL")}</div><span class="card-action">جرّبه على تيشيرت</span></div></a>`).join("");
+    sec.classList.remove("hidden");
+  }catch{}
+}
 async function loadHomeCoupon(){try{const {coupon}=await publicApi('/coupons/featured');const box=$('#homeCoupon');if(!box||!coupon)return;box.classList.remove('hidden');$('#homeCouponTitle').textContent=coupon.title||'خصم خاص';$('#homeCouponText').textContent=`${coupon.text||'استخدم الكود عند الطلب'}${coupon.type==='fixed'?` — خصم ${money(coupon.value)}`:` — خصم ${Number(coupon.value||0)}%`} ${Number(coupon.minQuantity||1)>1?`عند شراء ${Number(coupon.minQuantity)} قطع أو أكثر`:''}`;$('#homeCouponCode').textContent=coupon.code;$('#copyHomeCoupon').onclick=async()=>{try{await navigator.clipboard.writeText(coupon.code);showToast('تم نسخ الكود ✓')}catch{showToast(`الكود: ${coupon.code}`)}};}catch{}}
 
 const productCats = p => (Array.isArray(p?.categories) && p.categories.length) ? p.categories : [p?.category || ""];
@@ -134,10 +160,12 @@ async function home() {
     const summerArchive = shuffled.filter(p => productCats(p).includes("أرشيف الصيف"));
     const dEl = $("#productsDesigns"), mEl = $("#productsMixed"), aEl = $("#productsAnime");
     if (dEl) dEl.innerHTML = currentProducts.map(card).join("") || `<p class="empty-state">لا توجد منتجات حالياً</p>`;
-    const mixed = shuffle(currentProducts).filter(p => Array.isArray(p.images) && p.images.some(x => x?.url));
-    if (mEl) { const mixedSource = mixed.length ? mixed : shuffle(currentProducts); mEl.innerHTML = mixedSource.map(card).join("") || `<p class="empty-state">لا توجد منتجات حالياً</p>`; }
+    const tsOf = p => { const c = p?.createdAt; if (!c) return 0; if (typeof c === "number") return c; if (typeof c === "string") return Date.parse(c) || 0; return Number(c.seconds ?? c._seconds ?? 0) * 1000; };
+    const newest = [...currentProducts].sort((a, b) => tsOf(b) - tsOf(a));
+    const mixed = (newest.some(p => tsOf(p)) ? newest : shuffle(currentProducts)).filter(p => Array.isArray(p.images) && p.images.some(x => x?.url));
+    if (mEl) { const mixedSource = mixed.length ? mixed : newest; mEl.innerHTML = mixedSource.map(card).join("") || `<p class="empty-state">لا توجد منتجات حالياً</p>`; }
     if (aEl) aEl.innerHTML = summerArchive.map(card).join("") || `<p class="empty-state">لا توجد منتجات في أرشيف الصيف حالياً</p>`;
-    setupBanners(banners || []);
+    setupBanners(banners || []); loadCustomerDesigns();
     if (offers?.length && $("#offer")) { const o=offers[0]; $("#offer").classList.remove("hidden"); $("#offerTitle").textContent=o.title||"عرض محدود"; count(o.endsAt?.seconds ? o.endsAt.seconds*1000 : new Date(o.endsAt).getTime()); }
     loadHomeCoupon(); updateCartCount(); observeReveals();
   } catch(e) { console.error(e); showToast(e.message, true); }

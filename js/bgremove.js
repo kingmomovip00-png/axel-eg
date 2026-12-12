@@ -36,49 +36,115 @@ function bbox(d,W,H){var x0=W,y0=H,x1=-1,y1=-1,x,y;for(y=0;y<H;y++)for(x=0;x<W;x
 root.AxelBgCore={process:process,bbox:bbox};
 if(typeof module!=='undefined')module.exports=root.AxelBgCore;
 if(typeof document==='undefined')return;
-// ---------- UI ----------
-var d=document,$=function(s){return d.querySelector(s)},orig=null,base=null,done=false,busy=false,timer;
-var MAX=1600;
+// ---------- UI: Canva-style editor ----------
+var d=document,$=function(x){return d.querySelector(x)},orig=null,edited=false;
+var MAX=1500;
 function toast(m,t){if(root.axelToast)root.axelToast(m,t)}
 function msg(t,err){var m=$('#dzBgMsg');if(m){m.textContent=t;m.style.color=err?'#ff9ba0':'var(--muted)'}}
-function load(file){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(Error('تعذر قراءة الصورة'))};im.src=u})}
-async function ensureBase(){
-  if(base)return base;
-  var im=await load(orig),s=Math.min(1,MAX/Math.max(im.naturalWidth,im.naturalHeight)),W=Math.max(1,Math.round(im.naturalWidth*s)),H=Math.max(1,Math.round(im.naturalHeight*s));
-  var c=d.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d',{willReadFrequently:true});x.drawImage(im,0,0,W,H);
-  base={W:W,H:H,data:x.getImageData(0,0,W,H).data};return base
+function loadImg(file){return new Promise(function(res,rej){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){URL.revokeObjectURL(u);res(im)};im.onerror=function(){URL.revokeObjectURL(u);rej(Error('تعذر قراءة الصورة'))};im.src=u})}
+function css(){
+  if($('#axbgCss'))return;var st=d.createElement('style');st.id='axbgCss';
+  st.textContent='.axbg{position:fixed;inset:0;z-index:10000;background:#101114;display:flex;flex-direction:column;font-family:inherit;color:#f4f4f6;direction:rtl}.axbg *{box-sizing:border-box}'+
+  '.axbg-top{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;border-bottom:1px solid #ffffff1c}.axbg-top b{font-size:16px}'+
+  '.axbg button{font:inherit;color:inherit;border:1px solid #ffffff2a;background:#ffffff0d;border-radius:11px;padding:9px 12px;cursor:pointer;transition:all .2s;white-space:nowrap}.axbg button:hover{border-color:#3caeb8}.axbg button.on{background:#3caeb8;color:#111;border-color:#3caeb8;font-weight:700}.axbg button.primary{background:#3caeb8;color:#111;border-color:#3caeb8;font-weight:700}.axbg button:disabled{opacity:.4;cursor:default}'+
+  '.axbg-stage{flex:1;min-height:0;display:grid;place-items:center;padding:12px;overflow:hidden}.axbg-wrap{position:relative;line-height:0;border-radius:10px;overflow:hidden;background:conic-gradient(#2a2c31 25%,#383b41 0 50%,#2a2c31 0 75%,#383b41 0) 0 0/20px 20px;box-shadow:0 20px 60px #000a}'+
+  '.axbg-wrap canvas{display:block;max-width:calc(100vw - 24px);max-height:calc(100vh - 250px);touch-action:none;cursor:crosshair}.axbg-ring{position:absolute;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #000a;pointer-events:none;transform:translate(-50%,-50%);display:none}'+
+  '.axbg-tools{padding:10px 14px calc(12px + env(safe-area-inset-bottom,0px));border-top:1px solid #ffffff1c;background:#16181c}.axbg-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px}.axbg-row label{display:flex;align-items:center;gap:8px;font-size:13px;color:#b9bcc6;flex:1;min-width:150px}.axbg-row input[type=range]{flex:1;accent-color:#3caeb8;padding:0;margin:0;width:auto}.axbg-row input[type=checkbox]{width:auto;margin:0;padding:0}.axbg small{color:#9a9aa6;display:block}';
+  d.head.appendChild(st)
 }
-function toBlob(c,q){return new Promise(function(r){c.toBlob(r,'image/png')})}
-async function run(){
-  if(!orig||busy)return;busy=true;var btn=$('#dzBgBtn');btn.disabled=true;msg('بشيل الخلفية...');
-  try{
-    var b=await ensureBase(),tol=Number($('#dzBgTol').value),res=process(b.data,b.W,b.H,tol,$('#dzBgInner').checked);
-    if(res.already){msg('الصورة دي أصلاً شفافة ✓ مفيش خلفية تتشال.');return}
-    if(res.removed<.005){msg('مالقيتش خلفية موحدة أشيلها. زوّد "قوة الإزالة" أو جرّب صورة بخلفية سادة.',true);return}
-    if(res.removed>.97){msg('القوة عالية ومسحت الصورة كلها. قلّلها شوية.',true);return}
-    var c=d.createElement('canvas');c.width=b.W;c.height=b.H;c.getContext('2d').putImageData(new ImageData(res.data,b.W,b.H),0,0);
-    var bb=bbox(res.data,b.W,b.H);
-    if(bb&&bb.w>4&&bb.h>4){var p=2,x0=Math.max(0,bb.x-p),y0=Math.max(0,bb.y-p),w=Math.min(b.W-x0,bb.w+2*p),h=Math.min(b.H-y0,bb.h+2*p),c2=d.createElement('canvas');c2.width=w;c2.height=h;c2.getContext('2d').drawImage(c,x0,y0,w,h,0,0,w,h);c=c2}
-    var blob=await toBlob(c),k=0;
-    while(blob&&blob.size>5*1024*1024&&k<5){var s=.8,c3=d.createElement('canvas');c3.width=Math.round(c.width*s);c3.height=Math.round(c.height*s);c3.getContext('2d').drawImage(c,0,0,c3.width,c3.height);c=c3;blob=await toBlob(c);k++}
-    if(!blob||blob.size>5*1024*1024)throw Error('الصورة بعد الإزالة أكبر من 5 ميجا');
-    var f=new File([blob],'design-nobg.png',{type:'image/png'});
-    root.__dz.set(f,URL.createObjectURL(blob));
-    done=true;$('#dzBgUndo').hidden=false;$('#dzBgOpts').hidden=false;
-    msg('تمت إزالة الخلفية ✓ لو فضل جزء منها زوّد القوة، ولو اختفى جزء من التصميم قلّلها.');
-    toast('تمت إزالة الخلفية','success')
-  }catch(e){msg(e.message||'حصل خطأ',true);toast(e.message||'حصل خطأ','error')}
-  finally{busy=false;btn.disabled=false}
+function openEditor(){
+  css();
+  var ov=d.createElement('div');ov.className='axbg';
+  ov.innerHTML='<div class="axbg-top"><button type="button" data-a="cancel">✕ إلغاء</button><b>إزالة الخلفية</b><button type="button" class="primary" data-a="done">تم ✓</button></div>'+
+  '<div class="axbg-stage"><div class="axbg-wrap"><canvas></canvas><i class="axbg-ring"></i></div></div>'+
+  '<div class="axbg-tools"><div class="axbg-row"><button type="button" data-t="auto">✨ تلقائي</button><button type="button" data-t="wand" class="on">🪄 اضغط على اللون</button><button type="button" data-t="erase">🧽 ممحاة</button><button type="button" data-t="restore">🖌 استرجاع</button><button type="button" data-a="undo" title="تراجع">↶</button><button type="button" data-a="redo" title="إعادة">↷</button></div>'+
+  '<div class="axbg-row"><label id="axTolL">الحساسية <input id="axTol" type="range" min="4" max="90" value="28"></label><label id="axSizeL">حجم الفرشاة <input id="axSize" type="range" min="4" max="140" value="36"></label><label id="axGlobL"><input id="axGlob" type="checkbox"> كل المناطق المشابهة</label></div>'+
+  '<small id="axHint"></small></div>';
+  d.body.appendChild(ov);d.documentElement.style.overflow='hidden';
+  var cv=ov.querySelector('canvas'),ring=ov.querySelector('.axbg-ring'),ctx=cv.getContext('2d',{willReadFrequently:true});
+  var W=0,H=0,base=null,baseA=null,alpha=null,disp=null,hist=[],redo=[],tool='wand',busy=true,drawing=false,last=null,closed=false;
+  var $o=function(x){return ov.querySelector(x)};
+  var hints={auto:'بيشيل الخلفية السادة لوحده. لو فضل حاجة، كمّل بالعصا أو الممحاة.',wand:'اضغط على أي لون (الخلفية، الزوايا، جزء محاصر) وهيتمسح. زوّد الحساسية لو فضل منه حاجة.',erase:'امسح بالفرشاة أي حتة عايز تشيلها. اضبط الحجم من الشريط.',restore:'لو مسحت حاجة غلط، ارسم عليها بالفرشاة وترجع.'};
+  function setTool(t){tool=t;ov.querySelectorAll('[data-t]').forEach(function(b){b.classList.toggle('on',b.dataset.t===t)});
+    $o('#axTolL').style.display=(t==='wand'||t==='auto')?'':'none';$o('#axGlobL').style.display=t==='wand'?'':'none';$o('#axSizeL').style.display=(t==='erase'||t==='restore')?'':'none';
+    $o('#axHint').textContent=hints[t];cv.style.cursor=(t==='erase'||t==='restore')?'none':'crosshair';if(t!=='erase'&&t!=='restore')ring.style.display='none'}
+  function snap(){hist.push(new Uint8Array(alpha));if(hist.length>20)hist.shift();redo.length=0;btns()}
+  function btns(){var u=$o('[data-a="undo"]'),r=$o('[data-a="redo"]');u.disabled=!hist.length;r.disabled=!redo.length}
+  function paintAll(){var p=disp.data;for(var i=0;i<alpha.length;i++)p[i*4+3]=alpha[i];ctx.putImageData(disp,0,0)}
+  function pt(e){var r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)*W/r.width,y:(e.clientY-r.top)*H/r.height,k:W/r.width}}
+  function colorDist(i,r,g,b){var p=base.data,a=p[i]-r,c=p[i+1]-g,e=p[i+2]-b;return Math.sqrt(a*a+c*c+e*e)/1.7321}
+  function wand(x,y){
+    x=Math.floor(x);y=Math.floor(y);if(x<0||y<0||x>=W||y>=H)return;var s=y*W+x;
+    if(alpha[s]===0){$o('#axHint').textContent='المكان ده ممسوح بالفعل.';return}
+    var tol=Number($o('#axTol').value),r=base.data[s*4],g=base.data[s*4+1],b=base.data[s*4+2],glob=$o('#axGlob').checked,N=W*H,i,changed=[];
+    snap();
+    if(glob){for(i=0;i<N;i++)if(alpha[i]&&colorDist(i*4,r,g,b)<=tol){alpha[i]=0;changed.push(i)}}
+    else{var seen=new Uint8Array(N),st=new Int32Array(N),sp=0;seen[s]=1;st[sp++]=s;
+      while(sp){var c=st[--sp];alpha[c]=0;changed.push(c);var cx=c%W,nb=[cx>0?c-1:-1,cx<W-1?c+1:-1,c>=W?c-W:-1,c<N-W?c+W:-1];
+        for(var j=0;j<4;j++){var m=nb[j];if(m>=0&&!seen[m]&&alpha[m]&&colorDist(m*4,r,g,b)<=tol){seen[m]=1;st[sp++]=m}}}}
+    // soft edge: only fully-opaque neighbours of the removed pixels
+    for(i=0;i<changed.length;i++){var q=changed[i],qx=q%W,qy=(q-qx)/W;for(var oy=-1;oy<=1;oy++)for(var ox=-1;ox<=1;ox++){var X=qx+ox,Y=qy+oy;if(X<0||Y<0||X>=W||Y>=H)continue;var n=Y*W+X;if(alpha[n]===baseA[n]&&alpha[n]>170)alpha[n]=170}}
+    paintAll()
+  }
+  function brush(x,y,rad,erase){
+    var x0=Math.max(0,Math.floor(x-rad-1)),y0=Math.max(0,Math.floor(y-rad-1)),x1=Math.min(W,Math.ceil(x+rad+1)),y1=Math.min(H,Math.ceil(y+rad+1)),p=disp.data;
+    for(var yy=y0;yy<y1;yy++)for(var xx=x0;xx<x1;xx++){var dd=Math.hypot(xx+.5-x,yy+.5-y);if(dd>rad)continue;var sT=Math.min(1,(rad-dd)/(rad*.3+.5)),i=yy*W+xx;
+      if(erase){var na=Math.round(alpha[i]*(1-sT));if(na<alpha[i])alpha[i]=na}else{var ra=Math.round(baseA[i]*sT);if(ra>alpha[i])alpha[i]=ra}p[i*4+3]=alpha[i]}
+    ctx.putImageData(disp,0,0,x0,y0,x1-x0,y1-y0)
+  }
+  function stroke(a,b,rad,erase){var dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),n=Math.max(1,Math.ceil(len/Math.max(1,rad*.3)));for(var i=1;i<=n;i++)brush(a.x+dx*i/n,a.y+dy*i/n,rad,erase)}
+  function auto(){
+    var tol=Number($o('#axTol').value),res=process(base.data,W,H,tol,false);
+    if(res.already){$o('#axHint').textContent='الصورة دي أصلاً فيها شفافية.';return}
+    if(res.removed<.005){$o('#axHint').textContent='مالقيتش خلفية سادة. استخدم 🪄 واضغط على الخلفية.';return}
+    if(res.removed>.97){$o('#axHint').textContent='الحساسية عالية ومسحت كل الصورة. قلّلها.';return}
+    snap();for(var i=0;i<alpha.length;i++)alpha[i]=Math.min(baseA[i],res.data[i*4+3]);paintAll();$o('#axHint').textContent='تمت الإزالة التلقائية. كمّل بالأدوات لو محتاج.'
+  }
+  function ringAt(e){if(tool!=='erase'&&tool!=='restore')return;var r=cv.getBoundingClientRect(),wr=cv.parentNode.getBoundingClientRect(),sz=Number($o('#axSize').value)*2;ring.style.display='block';ring.style.width=ring.style.height=sz+'px';ring.style.left=(e.clientX-wr.left)+'px';ring.style.top=(e.clientY-wr.top)+'px'}
+  cv.addEventListener('pointerdown',function(e){if(busy)return;e.preventDefault();cv.setPointerCapture(e.pointerId);var p=pt(e);
+    if(tool==='wand'){wand(p.x,p.y);return}
+    if(tool==='auto')return;
+    snap();drawing=true;last=p;var rad=Number($o('#axSize').value)*p.k;brush(p.x,p.y,rad,tool==='erase');ringAt(e)});
+  cv.addEventListener('pointermove',function(e){ringAt(e);if(!drawing)return;var p=pt(e),rad=Number($o('#axSize').value)*p.k;stroke(last,p,rad,tool==='erase');last=p});
+  ['pointerup','pointercancel'].forEach(function(t){cv.addEventListener(t,function(){drawing=false})});
+  cv.addEventListener('pointerleave',function(){ring.style.display='none'});
+  function undo(){if(!hist.length)return;redo.push(new Uint8Array(alpha));alpha=hist.pop();paintAll();btns()}
+  function redoF(){if(!redo.length)return;hist.push(new Uint8Array(alpha));alpha=redo.pop();paintAll();btns()}
+  function close(){if(closed)return;closed=true;d.removeEventListener('keydown',key);ov.remove();d.documentElement.style.overflow=''}
+  function key(e){if(e.key==='Escape')close();else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();e.shiftKey?redoF():undo()}}
+  d.addEventListener('keydown',key);
+  async function done(){
+    var x0=W,y0=H,x1=-1,y1=-1,x,y;for(y=0;y<H;y++)for(x=0;x<W;x++)if(alpha[y*W+x]>8){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+    if(x1<0){$o('#axHint').textContent='الصورة كلها اتمسحت! استخدم ↶ للتراجع.';return}
+    var pad=2;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(W-1,x1+pad);y1=Math.min(H-1,y1+pad);
+    var w=x1-x0+1,h=y1-y0+1,src=d.createElement('canvas');src.width=W;src.height=H;src.getContext('2d').putImageData(disp,0,0);
+    var out=d.createElement('canvas');out.width=w;out.height=h;out.getContext('2d').drawImage(src,x0,y0,w,h,0,0,w,h);
+    var blob=await new Promise(function(r){out.toBlob(r,'image/png')}),k=0;
+    while(blob&&blob.size>5*1024*1024&&k<6){var o2=d.createElement('canvas');o2.width=Math.round(out.width*.8);o2.height=Math.round(out.height*.8);o2.getContext('2d').drawImage(out,0,0,o2.width,o2.height);out=o2;blob=await new Promise(function(r){out.toBlob(r,'image/png')});k++}
+    if(!blob||blob.size>5*1024*1024){$o('#axHint').textContent='الصورة بعد الإزالة أكبر من 5 ميجا.';return}
+    root.__dz.set(new File([blob],'design-nobg.png',{type:'image/png'}),URL.createObjectURL(blob));
+    edited=true;var u=$('#dzBgUndo');if(u)u.hidden=false;var b=$('#dzBgBtn');if(b)b.textContent='✂️ تعديل الخلفية';msg('تمت إزالة الخلفية ✓ تقدر تعدّلها تاني من نفس الزرار.');toast('تمت إزالة الخلفية','success');close()
+  }
+  ov.addEventListener('click',function(e){var t=e.target.closest('[data-t]'),a=e.target.closest('[data-a]');
+    if(t){if(busy)return;if(t.dataset.t==='auto'){setTool('wand');auto()}else setTool(t.dataset.t);return}
+    if(!a)return;var k=a.dataset.a;if(k==='cancel')close();else if(k==='undo')undo();else if(k==='redo')redoF();else if(k==='done'&&!busy)done()});
+  setTool('wand');btns();
+  (async function(){
+    try{
+      var im=await loadImg(orig),s=Math.min(1,MAX/Math.max(im.naturalWidth,im.naturalHeight));W=Math.max(1,Math.round(im.naturalWidth*s));H=Math.max(1,Math.round(im.naturalHeight*s));
+      cv.width=W;cv.height=H;ctx.drawImage(im,0,0,W,H);base=ctx.getImageData(0,0,W,H);disp=ctx.createImageData(W,H);disp.data.set(base.data);
+      baseA=new Uint8Array(W*H);for(var i=0;i<W*H;i++)baseA[i]=base.data[i*4+3];alpha=new Uint8Array(baseA);busy=false;
+      auto();if(!hist.length)$o('#axHint').textContent=hints.wand;
+    }catch(e){busy=false;$o('#axHint').textContent=e.message||'حصل خطأ';toast(e.message||'حصل خطأ','error')}
+  })();
 }
 root.AxelBg={
-  reset:function(file){orig=file;base=null;done=false;$('#dzBg').hidden=false;$('#dzBgUndo').hidden=true;$('#dzBgOpts').hidden=true;msg('لو التصميم ليه خلفية، اضغط الزرار وهتتشال.')},
-  hide:function(){orig=null;base=null;done=false;var b=$('#dzBg');if(b)b.hidden=true}
+  reset:function(file){orig=file;edited=false;var s=$('#dzBg');if(s)s.hidden=false;var u=$('#dzBgUndo');if(u)u.hidden=true;var b=$('#dzBgBtn');if(b)b.textContent='✂️ إزالة الخلفية';msg('لو التصميم ليه خلفية، اضغط الزرار وعدّلها بسهولة.')},
+  hide:function(){orig=null;edited=false;var b=$('#dzBg');if(b)b.hidden=true}
 };
 d.addEventListener('DOMContentLoaded',function(){
   var b=$('#dzBgBtn');if(!b)return;
-  b.onclick=run;
-  $('#dzBgTol').oninput=function(){if(!done)return;clearTimeout(timer);timer=setTimeout(run,260)};
-  $('#dzBgInner').onchange=function(){if(done)run()};
-  $('#dzBgUndo').onclick=function(){if(!orig)return;root.__dz.set(orig,URL.createObjectURL(orig));done=false;$('#dzBgUndo').hidden=true;$('#dzBgOpts').hidden=true;msg('رجعت الصورة الأصلية.')}
+  b.onclick=function(){if(orig)openEditor()};
+  var u=$('#dzBgUndo');if(u)u.onclick=function(){if(!orig)return;root.__dz.set(orig,URL.createObjectURL(orig));edited=false;u.hidden=true;b.textContent='✂️ إزالة الخلفية';msg('رجعت الصورة الأصلية.')}
 });
 })(typeof window!=='undefined'?window:globalThis);

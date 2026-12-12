@@ -16,3 +16,15 @@
 @keyframes axEnter{from{opacity:0;transform:scale(.965);filter:blur(8px)}to{opacity:1;transform:none;filter:none}}
 html.ax-in body{animation:axEnter .8s var(--ax-ease) both}
 @media(prefers-reduced-motion:reduce){html.ax-in body{animation:none}.ax-veil,.ax-fly{transition:none}.ax-spatial[id]{transition:none}}
+/* customer designs */
+.customer-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.cd-media{background:radial-gradient(120% 90% at 50% 30%,#2b2f36,#121316)!important;display:grid;place-items:center}
+.cd-media img{object-fit:contain!important;padding:16px;width:100%;height:100%}
+.cd-by{color:var(--muted)!important;font-size:13px}
+#customerDesigns{padding-bottom:12px}
+
+/* banner aspect overrides (set from admin design controls) */
+.banner-stage[data-ar="std"]{aspect-ratio:16/9!important;height:auto!important}
+.banner-stage[data-ar="tall"]{aspect-ratio:4/3!important;height:auto!important}
+.banner-stage[data-ar="square"]{aspect-ratio:1/1!important;height:auto!important}
+.banner-stage img,.banner-stage video{will-change:transform}
