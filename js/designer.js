@@ -24,14 +24,15 @@ function load(){
   }).catch(function(){});
 }
 // interactions
+w.__dz={set:function(f,u){S.file=f;S.designId='';if(S.artUrl&&S.artUrl.indexOf('blob:')===0)URL.revokeObjectURL(S.artUrl);S.artUrl=u;paintArt()}};
 $('#dzProduct').onchange=function(){pick(S.products[Number(this.value)])};
 $('#dzColors').onclick=function(e){var b=e.target.closest('[data-c]');if(!b)return;S.color=b.dataset.c;S.size=(S.p.sizes||[]).find(function(z){return stock(S.color,z)>0})||'';paintOpts();paintBase()};
 $('#dzSizes').onclick=function(e){var b=e.target.closest('[data-z]');if(!b||b.disabled)return;S.size=b.dataset.z;paintOpts()};
 d.querySelectorAll('.dz-tabs button').forEach(function(b){b.onclick=function(){S.side=b.dataset.side;d.querySelectorAll('.dz-tabs button').forEach(function(x){x.classList.toggle('on',x===b)});paintBase()}});
 d.querySelectorAll('.dz-presets button').forEach(function(b){b.onclick=function(){S.x=+b.dataset.x;S.y=+b.dataset.y;S.s=+b.dataset.s;paintArt()}});
 $('#dzScale').oninput=function(){S.s=Number(this.value);paintArt()};
-$('#dzFile').onchange=function(){var f=this.files[0];if(!f)return;if(!/^image\/(png|jpe?g|webp)$/.test(f.type)){toast('ارفع PNG أو JPG أو WEBP','error');return}if(f.size>5*1024*1024){toast('الصورة أكبر من 5 ميجا','error');return}S.file=f;S.designId='';if(S.artUrl&&S.artUrl.indexOf('blob:')===0)URL.revokeObjectURL(S.artUrl);S.artUrl=URL.createObjectURL(f);paintArt();toast('تم رفع التصميم — حرّكه واضبط مكانه','success')};
-$('#dzGallery').onclick=function(e){var b=e.target.closest('button[data-id]');if(!b)return;S.designId=b.dataset.id;S.file=null;S.artUrl=b.dataset.u;paintArt();$('#dzStage').scrollIntoView({behavior:'smooth',block:'center'});toast('اتحمّل التصميم على التيشيرت','success')};
+$('#dzFile').onchange=function(){var f=this.files[0];if(!f)return;if(!/^image\/(png|jpe?g|webp)$/.test(f.type)){toast('ارفع PNG أو JPG أو WEBP','error');return}if(f.size>5*1024*1024){toast('الصورة أكبر من 5 ميجا','error');return}S.file=f;S.designId='';if(S.artUrl&&S.artUrl.indexOf('blob:')===0)URL.revokeObjectURL(S.artUrl);S.artUrl=URL.createObjectURL(f);paintArt();if(w.AxelBg)w.AxelBg.reset(f);toast('تم رفع التصميم — حرّكه واضبط مكانه','success')};
+$('#dzGallery').onclick=function(e){var b=e.target.closest('button[data-id]');if(!b)return;S.designId=b.dataset.id;S.file=null;S.artUrl=b.dataset.u;if(w.AxelBg)w.AxelBg.hide();paintArt();$('#dzStage').scrollIntoView({behavior:'smooth',block:'center'});toast('اتحمّل التصميم على التيشيرت','success')};
 $('#dzPub').onchange=function(){$('#dzPubBox').hidden=!this.checked};
 var drag=false;
 $('#dzArt').addEventListener('pointerdown',function(e){drag=true;this.setPointerCapture(e.pointerId);e.preventDefault()});

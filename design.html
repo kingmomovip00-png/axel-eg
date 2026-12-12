@@ -15,9 +15,13 @@
 <div class="dz-presets"><button type="button" data-x="50" data-y="36" data-s="40">صدر في النص</button><button type="button" data-x="64" data-y="30" data-s="16">صدر صغير</button><button type="button" data-x="50" data-y="44" data-s="62">كبير</button></div>
 <label style="color:var(--muted);font-size:13px">حجم التصميم<input id="dzScale" type="range" min="10" max="90" value="40"></label></section>
 <section class="dz-panel"><div class="checkout-section"><h3>1) اختار التيشيرت</h3><select id="dzProduct"></select><div id="dzColors" class="options" style="margin:8px 0"></div><div id="dzSizes" class="options"></div></div>
-<div class="checkout-section"><h3>2) ارفع تصميمك</h3><input id="dzFile" type="file" accept="image/png,image/jpeg,image/webp"><small style="color:var(--muted)">الأفضل PNG بخلفية شفافة، حتى 5 ميجا. اسحب التصميم على التيشيرت لتحديد مكانه.</small></div>
+<div class="checkout-section"><h3>2) ارفع تصميمك</h3><input id="dzFile" type="file" accept="image/png,image/jpeg,image/webp"><small style="color:var(--muted)">الأفضل PNG بخلفية شفافة، حتى 5 ميجا. اسحب التصميم على التيشيرت لتحديد مكانه.</small>
+<div id="dzBg" hidden style="margin-top:12px"><button id="dzBgBtn" type="button" class="btn" style="width:100%">✂️ إزالة الخلفية</button>
+<div id="dzBgOpts" hidden style="margin-top:10px"><label style="display:block;color:var(--muted);font-size:13px">قوة الإزالة<input id="dzBgTol" type="range" min="4" max="90" value="28" style="width:100%;padding:0;margin:6px 0;accent-color:#3caeb8"></label><label style="display:flex;gap:8px;align-items:center;color:var(--muted);font-size:13px"><input id="dzBgInner" type="checkbox" style="width:auto;margin:0;padding:0"> شيل نفس لون الخلفية من جوه التصميم كمان</label></div>
+<button id="dzBgUndo" type="button" class="btn ghost small-btn" hidden style="margin-top:10px">رجوع للصورة الأصلية</button>
+<small id="dzBgMsg" style="display:block;margin-top:8px;color:var(--muted)"></small></div></div>
 <div class="checkout-section"><h3>3) النشر (اختياري)</h3><label style="display:flex;gap:8px;align-items:center"><input id="dzPub" type="checkbox"> انشر تصميمي على الموقع واكسب 7% من أول 10 بيعات</label>
 <div id="dzPubBox" hidden style="margin-top:10px"><input id="dzName" type="text" maxlength="60" placeholder="اسم التصميم"><input id="dzDesigner" type="text" maxlength="60" placeholder="اسمك"><input id="dzPhone" type="tel" inputmode="tel" placeholder="رقم موبايلك (للتواصل وصرف الأرباح)"><label style="display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted)"><input id="dzRights" type="checkbox"> بقرّ إن التصميم ملكي ومش بينتهك حقوق حد، وإن AXEL تراجعه قبل النشر وتقدر ترفضه.</label></div></div>
 <div class="dz-btns"><button id="dzOrder" class="btn checkout-submit" type="button">اطلب بالتصميم ده</button><button id="dzPublish" class="btn secondary" type="button">انشر بس من غير طلب</button></div></section></div>
 <section class="section"><h2>تصميمات من الجمهور</h2><div id="dzGallery"></div></section></main>
-<script src="js/designer.js"></script></body></html>
+<script src="js/bgremove.js"></script><script src="js/designer.js"></script></body></html>

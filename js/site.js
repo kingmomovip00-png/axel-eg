@@ -139,7 +139,7 @@ async function home() {
     if (aEl) aEl.innerHTML = summerArchive.map(card).join("") || `<p class="empty-state">لا توجد منتجات في أرشيف الصيف حالياً</p>`;
     setupBanners(banners || []);
     if (offers?.length && $("#offer")) { const o=offers[0]; $("#offer").classList.remove("hidden"); $("#offerTitle").textContent=o.title||"عرض محدود"; count(o.endsAt?.seconds ? o.endsAt.seconds*1000 : new Date(o.endsAt).getTime()); }
-    setupSeeMore(); setupRail("designs"); loadHomeCoupon(); updateCartCount(); observeReveals();
+    loadHomeCoupon(); updateCartCount(); observeReveals();
   } catch(e) { console.error(e); showToast(e.message, true); }
 }
 

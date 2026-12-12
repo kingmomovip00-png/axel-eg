@@ -31,10 +31,6 @@
 
 <main>
   <div class="container">
-    <section class="hero banner-frame" aria-label="عروض AXEL">
-      <div id="bannerOne" class="banner-stage"></div>
-      <div class="banner-dots" id="bannerDotsOne" aria-hidden="true"></div>
-    </section>
 
     <section id="homeCoupon" class="home-coupon hidden reveal-section"><div><span class="eyebrow">SPECIAL COUPON</span><h2 id="homeCouponTitle"></h2><p id="homeCouponText"></p></div><div class="home-coupon-code"><b id="homeCouponCode"></b><button id="copyHomeCoupon" type="button">نسخ الكود</button></div></section>
 
@@ -43,12 +39,18 @@
       <div class="section-heading">
         <div><span class="eyebrow"></span><h2>التصميمات</h2></div>
         <div class="slider-controls" aria-label="التحكم في التصميمات">
-          <button type="button" class="slider-btn" data-slider="designs" data-dir="next" aria-label="التالي">‹</button>
-          <button type="button" class="slider-btn" data-slider="designs" data-dir="prev" aria-label="السابق">›</button>
+          <button type="button" class="slider-btn" data-slider="productsDesigns" data-dir="next" aria-label="التالي">‹</button>
+          <button type="button" class="slider-btn" data-slider="productsDesigns" data-dir="prev" aria-label="السابق">›</button>
         </div>
       </div>
       <div id="productsDesigns" class="product-rail" tabindex="0" aria-label="التصميمات الحالية"></div>
     </section>
+
+    <section class="hero banner-frame" aria-label="عروض AXEL">
+      <div id="bannerOne" class="banner-stage"></div>
+      <div class="banner-dots" id="bannerDotsOne" aria-hidden="true"></div>
+    </section>
+
 
     <section class="mid-banner banner-frame reveal-section" aria-label="بانر AXEL الثاني">
       <div id="bannerTwo" class="banner-stage"></div>
@@ -58,15 +60,17 @@
     <section id="all-designs" class="section reveal-section">
       <div class="section-heading">
         <div><span class="eyebrow"></span><h2>التصميمات والأنمي</h2></div>
+        <div class="slider-controls" aria-label="التحكم"><button type="button" class="slider-btn" data-slider="productsMixed" data-dir="next" aria-label="التالي">‹</button><button type="button" class="slider-btn" data-slider="productsMixed" data-dir="prev" aria-label="السابق">›</button></div>
       </div>
-      <div id="productsMixed" class="product-grid-mixed"></div><button class="see-more" type="button" data-more-target="productsMixed">عرض المزيد</button>
+      <div id="productsMixed" class="product-grid-mixed"></div>
     </section>
 
     <section id="anime" class="section reveal-section">
       <div class="section-heading">
         <div><span class="eyebrow"></span><h2>أرشيف الصيف</h2></div>
+        <div class="slider-controls" aria-label="التحكم"><button type="button" class="slider-btn" data-slider="productsAnime" data-dir="next" aria-label="التالي">‹</button><button type="button" class="slider-btn" data-slider="productsAnime" data-dir="prev" aria-label="السابق">›</button></div>
       </div>
-      <div id="productsAnime" class="product-grid-anime"></div><button class="see-more" type="button" data-more-target="productsAnime">عرض المزيد</button>
+      <div id="productsAnime" class="product-grid-anime"></div>
     </section>
 
 
