@@ -10,7 +10,7 @@ const el = {
   notice:$('#notice'), adminEmail:$('#adminEmail'), logout:$('#logout'), refreshAll:$('#refreshAll'),
   statProducts:$('#statProducts'), statActiveProducts:$('#statActiveProducts'), statOutOfStock:$('#statOutOfStock'), statStockPieces:$('#statStockPieces'), statOrders:$('#statOrders'), statPaidOrders:$('#statPaidOrders'), statPendingOrders:$('#statPendingOrders'), statCancelledOrders:$('#statCancelledOrders'), statSales:$('#statSales'), statPaidSales:$('#statPaidSales'), statTodaySales:$('#statTodaySales'), statTodayOrders:$('#statTodayOrders'), statAvgOrder:$('#statAvgOrder'), statVisits:$('#statVisits'), statCoupons:$('#statCoupons'), statCouponUses:$('#statCouponUses'),
   form:$('#productForm'), categoryOptions:$('#categoryOptions'), productTitle:$('#productTitle'), colorOptions:$('#colorOptions'), sizeOptions:$('#sizeOptions'), extraColors:$('#extraColors'), stockBox:$('#stockBox'),
-  imageColor:$('#imageColor'), productFiles:$('#productFiles'), selectedPreview:$('#selectedPreview'), uploadImages:$('#uploadImages'), imageProgress:$('#imageProgress'), imageMessage:$('#imageMessage'), uploadedImages:$('#uploadedImages'),
+  imageColor:$('#imageColor'), photoInputs:{front:$('#photoFront'),back:$('#photoBack'),'model-front':$('#photoModelFront'),'model-back':$('#photoModelBack')}, selectedPreview:$('#selectedPreview'), uploadImages:$('#uploadImages'), imageProgress:$('#imageProgress'), imageMessage:$('#imageMessage'), uploadedImages:$('#uploadedImages'),
   saveProduct:$('#saveProduct'), cancelEdit:$('#cancelEdit'), clearProduct:$('#clearProduct'), refreshProducts:$('#refreshProducts'), productsList:$('#productsList'), archiveSummerProducts:$('#archiveSummerProducts'),
   refreshOrders:$('#refreshOrders'), ordersList:$('#ordersList'),
   bannerFile:$('#bannerFile'), bannerMediaType:$('#bannerMediaType'), bannerPreview:$('#bannerPreview'), uploadBanner:$('#uploadBanner'), bannerProgress:$('#bannerProgress'), bannerMessage:$('#bannerMessage'), refreshBanners:$('#refreshBanners'), bannersList:$('#bannersList'), bannerProduct:$('#bannerProduct'), bannerOfferPrice:$('#bannerOfferPrice'), bannerOfferColor:$('#bannerOfferColor'), couponForm:$('#couponForm'), couponProducts:$('#couponProducts'), couponCode:$('#couponCode'), couponType:$('#couponType'), couponValue:$('#couponValue'), couponMin:$('#couponMin'), couponMinQty:$('#couponMinQty'), couponMax:$('#couponMax'), couponLimit:$('#couponLimit'), couponExpiry:$('#couponExpiry'), couponPromoTitle:$('#couponPromoTitle'), couponPromoText:$('#couponPromoText'), couponShowHome:$('#couponShowHome'), couponActive:$('#couponActive'), couponsList:$('#couponsList'), refreshQrClaims:$('#refreshQrClaims'), qrClaimsList:$('#qrClaimsList')
@@ -44,11 +44,11 @@ function renderOptions(){
   const c=colors(), s=sizes(); const old=new Map($$('input[data-stock]',el.stockBox).map(x=>[x.dataset.stock,x.value]));
   el.imageColor.innerHTML=c.length?c.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join(''):'<option value="">اختر لونًا أولاً</option>';
   if(!c.length||!s.length){el.stockBox.innerHTML='<p class="ax-help">اختر لونًا ومقاسًا واحدًا على الأقل لتظهر خانات الكمية.</p>';return;}
-  el.stockBox.innerHTML=`<h3>الكمية المتاحة لكل لون ومقاس</h3><div class="ax-stock-grid">${c.map(color=>`<div class="ax-stock-row"><b>${esc(color)}</b>${s.map(size=>{const key=`${color}|||${size}`;return `<label>${esc(size)}<input type="number" min="0" inputmode="numeric" data-stock="${esc(key)}" value="${esc(old.get(key)??0)}"></label>`}).join('')}</div>`).join('')}</div>`;
+  el.stockBox.innerHTML=`<h3>الكمية المتاحة لكل لون ومقاس</h3><div class="ax-stock-grid">${c.map(color=>`<div class="ax-stock-row"><b>${esc(color)}</b>${s.map(size=>{const key=`${color}|||${size}`;return `<label>${esc(size)}<input type="number" min="0" inputmode="numeric" data-stock="${esc(key)}" value="${esc(old.get(key)??10)}"></label>`}).join('')}</div>`).join('')}</div>`;
 }
 function stock(){const out={};$$('input[data-stock]',el.stockBox).forEach(i=>{const [c,s]=i.dataset.stock.split('|||');out[c]??={};out[c][s]=Math.max(0,Number(i.value||0));});return out;}
 function preview(files,target){target.innerHTML='';[...files].forEach(file=>{const url=URL.createObjectURL(file); if(file.type.startsWith('video/')){const v=document.createElement('video');v.src=url;v.controls=true;v.muted=true;v.playsInline=true;v.className='admin-media-preview';target.append(v);v.onloadeddata=()=>URL.revokeObjectURL(url);} else {const img=new Image();img.src=url;img.alt=file.name;img.onload=()=>URL.revokeObjectURL(url);target.append(img);}});}
-function renderImages(){el.uploadedImages.innerHTML=state.images.length?state.images.map((img,i)=>`<article><img src="${esc(img.url)}" alt="صورة"><div><b>${esc(img.color)}</b><button type="button" data-remove-image="${i}" class="ax-mini-danger">حذف الصورة</button></div></article>`).join(''):'<p class="ax-help">لم يتم رفع صور للمنتج حتى الآن.</p>';}
+function renderImages(){el.uploadedImages.innerHTML=state.images.length?state.images.map((img,i)=>`<article><img src="${esc(img.url)}" alt="صورة"><div><b>${esc(img.color)} · ${esc(({front:'الوش',back:'الظهر','model-front':'الوش بالموديل','model-back':'الظهر بالموديل'}[img.view]||'صورة'))}</b><button type="button" data-remove-image="${i}" class="ax-mini-danger">حذف الصورة</button></div></article>`).join(''):'<p class="ax-help">لم يتم رفع صور للمنتج حتى الآن.</p>';}
 
 async function upload(files,folder){
   const list=[...files];
@@ -85,21 +85,27 @@ async function upload(files,folder){
 }
 
 async function uploadProductImages(){
-  const color=el.imageColor.value, files=[...el.productFiles.files];
-  if(!colors().length){message('اختر لونًا واحدًا على الأقل أولاً.','error');return;}
-  if(!color){message('حدد لون الصور من القائمة.','error');return;}
-  if(!files.length){message('اختر صورة واحدة أو أكثر قبل الضغط على رفع الصور.','error');return;}
-  if(files.some(f=>!f.type.startsWith('image/'))){message('يوجد ملف ليس صورة. اختر ملفات صور فقط.','error');return;}
+  const color=el.imageColor.value;
+  const roles=[['front','وش التيشيرت'],['back','ظهر التيشيرت'],['model-front','الوش بالموديل'],['model-back','الظهر بالموديل']];
+  const selected=roles.map(([view,label])=>({view,label,file:el.photoInputs[view]?.files?.[0]})).filter(x=>x.file);
+  if(!colors().length)return message('اختر لونًا واحدًا على الأقل أولاً.','error');
+  if(!color)return message('حدد لون الصور من القائمة.','error');
+  if(selected.length!==4)return message('اختار الصور الأربع: الوش، الظهر، الوش بالموديل، والظهر بالموديل.','error');
+  if(selected.some(x=>!x.file.type.startsWith('image/')))return message('كل الملفات لازم تكون صور.','error');
   try{
-    busy(el.uploadImages,true,'جاري رفع الصور...');el.imageProgress.style.width='25%';inline(el.imageMessage,'جاري إرسال الصور...');
-    const data=await upload(files,'/axel/products');el.imageProgress.style.width='85%';
-    state.images.push(...(data.files||[]).map(x=>({url:x.url,fileId:x.fileId,color})));
-    el.imageProgress.style.width='100%';inline(el.imageMessage,`تم رفع ${data.files.length} صورة بنجاح.`,'success');el.productFiles.value='';el.selectedPreview.innerHTML='';renderImages();message('تم رفع الصور بنجاح. يمكنك الآن حفظ المنتج.','success');
-  }catch(e){el.imageProgress.style.width='0';inline(el.imageMessage,e.message,'error');message(`فشل رفع الصور: ${e.message}`,'error',true);}
-  finally{busy(el.uploadImages,false);}
+    busy(el.uploadImages,true,'جاري رفع الصور...');el.imageProgress.style.width='10%';inline(el.imageMessage,'جاري رفع الصور وربط كل صورة بمكانها...');
+    const added=[];
+    for(let i=0;i<selected.length;i++){
+      const item=selected[i],data=await upload([item.file],'/axel/products');
+      const file=data.files?.[0];if(!file?.url)throw new Error(`فشل رفع: ${item.label}`);
+      added.push({url:file.url,fileId:file.fileId,color,view:item.view});
+      el.imageProgress.style.width=`${Math.round((i+1)/selected.length*100)}%`;
+    }
+    state.images=state.images.filter(old=>!(old.color===color&&roles.some(([view])=>view===old.view)));state.images.push(...added);Object.values(el.photoInputs).forEach(input=>{if(input)input.value=''});el.selectedPreview.innerHTML='';renderImages();inline(el.imageMessage,`تم رفع ${added.length} صورة وربطها باللون ${color}.`,'success');message('تم رفع الصور بنجاح.','success');
+  }catch(e){inline(el.imageMessage,e.message,'error');message(`فشل رفع الصور: ${e.message}`,'error',true)}finally{busy(el.uploadImages,false);}
 }
 
-function resetProduct(){state.editingId=null;state.images=[];el.form.reset();$$('input',el.categoryOptions).forEach(x=>x.checked=x.value==='تصميمات');$$('input',el.colorOptions).forEach(x=>x.checked=x.value==='أبيض');$$('input',el.sizeOptions).forEach(x=>x.checked=['M','L','XL','XXL'].includes(x.value));el.extraColors.value='';el.productFiles.value='';el.selectedPreview.innerHTML='';el.imageProgress.style.width='0';inline(el.imageMessage,'');el.productTitle.textContent='إضافة منتج جديد';el.saveProduct.textContent='حفظ المنتج';el.cancelEdit.classList.add('hidden');renderOptions();renderImages();}
+function resetProduct(){state.editingId=null;state.images=[];el.form.reset();$$('input',el.categoryOptions).forEach(x=>x.checked=x.value==='تصميمات');$$('input',el.colorOptions).forEach(x=>x.checked=x.value==='أبيض');$$('input',el.sizeOptions).forEach(x=>x.checked=['M','L','XL','XXL'].includes(x.value));el.extraColors.value='';Object.values(el.photoInputs).forEach(input=>{if(input)input.value=''});el.selectedPreview.innerHTML='';el.imageProgress.style.width='0';inline(el.imageMessage,'');el.productTitle.textContent='إضافة منتج جديد';el.saveProduct.textContent='حفظ المنتج';el.cancelEdit.classList.add('hidden');renderOptions();renderImages();}
 async function saveProduct(e){
   e.preventDefault(); const fd=new FormData(el.form); const c=colors(),s=sizes(); const name=String(fd.get('name')||'').trim();const price=Number(fd.get('salePrice')||0);
   if(!name) return message('الخطأ: اكتب اسم المنتج.','error');
@@ -108,7 +114,7 @@ async function saveProduct(e){
   if(!s.length) return message('الخطأ: اختر مقاسًا واحدًا على الأقل.','error');
   const cats=categories(); if(!cats.length) return message('الخطأ: اختر تصنيفًا واحدًا على الأقل.','error');
   if(!state.images.length) return message('الخطأ: اختر الصور ثم اضغط زر رفع الصور أولاً.','error');
-  const payload={name,category:cats[0],categories:cats,salePrice:price,oldPrice:Number(fd.get('oldPrice')||0),description:String(fd.get('description')||''),colors:c,sizes:s,stock:stock(),images:state.images,active:true};
+  const quantities=stock();c.forEach(color=>{quantities[color]??={};s.forEach(size=>{if(quantities[color][size]===undefined)quantities[color][size]=10;});});const payload={name,category:cats[0],categories:cats,salePrice:price,oldPrice:Number(fd.get('oldPrice')||0),description:String(fd.get('description')||''),colors:c,sizes:s,stock:quantities,images:state.images,active:true};
   try{busy(el.saveProduct,true,state.editingId?'جاري حفظ التعديل...':'جاري حفظ المنتج...');if(state.editingId) await api(`/admin/products/${encodeURIComponent(state.editingId)}`,{method:'PATCH',body:payload});else await api('/admin/products',{method:'POST',body:payload});message(state.editingId?'تم تعديل المنتج بنجاح.':'تم حفظ المنتج بنجاح وسيظهر في المتجر.','success');resetProduct();await Promise.all([loadProducts(),loadStats()]);}
   catch(e){message(`فشل حفظ المنتج: ${e.message}`,'error',true);}finally{busy(el.saveProduct,false);}
 }
@@ -141,7 +147,7 @@ async function loadStats(){try{const d=await api('/admin/stats');const s=d.stats
 function show(name){$$('[data-panel]').forEach(p=>p.classList.toggle('active',p.dataset.panel===name));$$('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));}
 
 $$('[data-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.view)));$$('[data-open-view]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.openView)));
-el.colorOptions.addEventListener('change',renderOptions);el.sizeOptions.addEventListener('change',renderOptions);el.extraColors.addEventListener('input',renderOptions);el.productFiles.addEventListener('change',()=>preview(el.productFiles.files,el.selectedPreview));el.uploadImages.addEventListener('click',uploadProductImages);el.uploadedImages.addEventListener('click',async e=>{const b=e.target.closest('[data-remove-image]');if(!b)return;const i=Number(b.dataset.removeImage),img=state.images[i];state.images.splice(i,1);renderImages();if(img?.fileId){api(`/upload/${encodeURIComponent(img.fileId)}`,{method:'DELETE'}).catch(()=>{});}});
+el.colorOptions.addEventListener('change',renderOptions);el.sizeOptions.addEventListener('change',renderOptions);el.extraColors.addEventListener('input',renderOptions);Object.values(el.photoInputs).forEach(input=>input?.addEventListener('change',()=>{const files=Object.values(el.photoInputs).map(x=>x?.files?.[0]).filter(Boolean);preview(files,el.selectedPreview)}));el.uploadImages.addEventListener('click',uploadProductImages);el.uploadedImages.addEventListener('click',async e=>{const b=e.target.closest('[data-remove-image]');if(!b)return;const i=Number(b.dataset.removeImage),img=state.images[i];state.images.splice(i,1);renderImages();if(img?.fileId){api(`/upload/${encodeURIComponent(img.fileId)}`,{method:'DELETE'}).catch(()=>{});}});
 el.archiveSummerProducts?.addEventListener('click',async()=>{
   let completed=false;
   if(!confirm('سيتم نقل كل المنتجات الموجودة حالياً إلى «أرشيف الصيف». لن تُحذف أي صور أو بيانات، ولن تنتقل المنتجات التي تضيفها لاحقاً تلقائياً. هل تريد المتابعة؟'))return;

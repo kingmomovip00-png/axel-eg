@@ -44,7 +44,7 @@ function make(rail,cfg){
   function go(i,user){target=clamp(Math.round(i));if(user)lastUser=Date.now();kick()}
   function setup(){
     cards=[].slice.call(rail.children).filter(function(c){return c.classList&&c.classList.contains('product-card')});
-    if(cards.length<3){teardown();return}
+    if(cards.length<1){teardown();return}
     on=true;rail.classList.add('ax-spatial');layout();
     if(!inited){inited=true;pos=target=Math.floor((n()-1)/2)}else{target=Math.min(target,n()-1);pos=Math.min(pos,n()-1)}
     if(!dots){dots=document.createElement('div');dots.className='ax-dots';rail.after(dots);
@@ -101,6 +101,7 @@ function make(rail,cfg){
   if(rail.querySelector('.product-card'))setup();
 }
 function fly(img,href){
+  if(document.documentElement.style && 'startViewTransition' in document && CSS.supports('view-transition-name: ax-product-image')){img.style.viewTransitionName='ax-product-image';setTimeout(function(){location.href=href},45);return}
   var r=img.getBoundingClientRect(),veil=document.createElement('div');veil.className='ax-veil';
   var f=img.cloneNode();f.removeAttribute('loading');f.className='ax-fly';
   f.style.left=r.left+'px';f.style.top=r.top+'px';f.style.width=r.width+'px';f.style.height=r.height+'px';

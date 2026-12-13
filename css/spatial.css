@@ -28,3 +28,5 @@ html.ax-in body{animation:axEnter .8s var(--ax-ease) both}
 .banner-stage[data-ar="tall"]{aspect-ratio:4/3!important;height:auto!important}
 .banner-stage[data-ar="square"]{aspect-ratio:1/1!important;height:auto!important}
 .banner-stage img,.banner-stage video{will-change:transform}
+/* Transparent garment artwork should visually sit inside the spatial stage */
+.ax-fly{background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 32px 35px #000a)}

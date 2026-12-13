@@ -89,13 +89,16 @@
 
           <section class="ax-section">
             <h2>3. صور المنتج</h2>
-            <p class="ax-help">اختر لون الصور أولاً، ثم اختر صورة واحدة أو أكثر، ثم اضغط <b>رفع الصور</b>.</p>
-            <div class="ax-grid two">
-              <label>لون الصور <select id="imageColor"></select></label>
-              <label class="ax-file-label">اختيار ملفات الصور <input id="productFiles" type="file" accept="image/*,.jpg,.jpeg,.png,.webp,.avif" multiple></label>
+            <p class="ax-help">ارفع أربع صور واضحة للون المختار. تقدر تختار الأربع صور مرة واحدة ثم ترفعهم دفعة واحدة.</p>
+            <label>لون الصور <select id="imageColor"></select></label>
+            <div class="ax-four-photos">
+              <label class="ax-photo-slot"><b>01 · وش التيشيرت</b><small>صورة المنتج من الأمام بدون موديل</small><input id="photoFront" type="file" accept="image/*"></label>
+              <label class="ax-photo-slot"><b>02 · ظهر التيشيرت</b><small>صورة المنتج من الخلف بدون موديل</small><input id="photoBack" type="file" accept="image/*"></label>
+              <label class="ax-photo-slot"><b>03 · الوش بالموديل</b><small>الموديل مرتدي المنتج من الأمام</small><input id="photoModelFront" type="file" accept="image/*"></label>
+              <label class="ax-photo-slot"><b>04 · الظهر بالموديل</b><small>الموديل مرتدي المنتج من الخلف</small><input id="photoModelBack" type="file" accept="image/*"></label>
             </div>
             <div id="selectedPreview" class="ax-preview"></div>
-            <button id="uploadImages" type="button" class="ax-btn ax-btn-primary">رفع الصور</button>
+            <button id="uploadImages" type="button" class="ax-btn ax-btn-primary">رفع الصور الأربع دفعة واحدة</button>
             <div class="ax-progress"><i id="imageProgress"></i></div>
             <p id="imageMessage" class="ax-inline-message"></p>
             <div id="uploadedImages" class="ax-uploaded"></div>

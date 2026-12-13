@@ -21,7 +21,16 @@
 .dz-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px;max-height:340px;overflow:auto;padding:2px}.dz-pick{padding:6px;border-radius:12px;border:1.5px solid var(--line);background:#ffffff06;color:var(--text);font:inherit;cursor:pointer;text-align:center;transition:all .25s}.dz-pick img{width:100%;aspect-ratio:1;object-fit:contain;background:radial-gradient(120% 90% at 50% 30%,#2b2f36,#121316);border-radius:9px;display:block;margin-bottom:5px}.dz-pick b{display:block;font-size:12px;line-height:1.3;height:31px;overflow:hidden}.dz-pick.on{border-color:var(--blue);background:#3caeb81a}
 .dz-pub input[type=text],.dz-pub input[type=tel]{width:100%;margin-bottom:8px}
 .dz-actions{display:grid;gap:10px;position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));padding-top:4px}
-@media(max-width:860px){.dz-layout{grid-template-columns:1fr}.dz-stagecol{position:static}.dz-stage{max-height:68vh;margin-inline:auto}}
+@media(max-width:860px){.dz-layout{grid-template-columns:1fr;gap:14px}.dz-stagecol{position:static}.dz-stage{width:min(100%,460px);height:clamp(340px,54vh,540px);aspect-ratio:auto;margin-inline:auto}.dz-stage>img{object-fit:contain;padding:18px}.dz-head{padding-top:8px}.dz-head h1{font-size:25px}.dz-step{padding:14px;margin-bottom:10px}.dz-actions{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:20;background:linear-gradient(180deg,transparent,#141516 22%);padding:18px 0 8px}.dz-tee{flex-basis:96px}}
+.dz-stage{background:radial-gradient(ellipse at 50% 43%,#344144 0,#20282a 54%,#151a1b 100%);border-color:#ffffff20;box-shadow:0 22px 58px #0008}
+.dz-stage>img{object-fit:contain;padding:20px;filter:drop-shadow(0 22px 22px #0008)}
+#dzEmpty{inset:auto 14px 18px;background:#111c;padding:10px 12px;border:1px solid #ffffff18;border-radius:12px;color:#d4dddd;font-size:13px;backdrop-filter:blur(10px)}
+.dz-step{background:linear-gradient(145deg,#202628,#181d1f);border-color:#ffffff18;box-shadow:0 12px 32px #0002}
+.dz-step h3{font-size:16px}.dz-step h3 i{background:#45b8c1}.dz-tabs{background:#171c1d;border-color:#ffffff18}.dz-tabs button.on,.dz-seg button.on{background:#45b8c1;color:#101718}.dz-tee{background:#171c1d;border-color:#ffffff1c}.dz-tee img{object-fit:contain;background:radial-gradient(ellipse at center,#344144,#171c1d);padding:5px}.dz-tee.on{border-color:#45b8c1;background:#45b8c11a}
+.dz-drop{border-color:#45b8c177;background:#45b8c10a}.dz-drop:hover{background:#45b8c119}
+.dz-pick img{background:radial-gradient(ellipse at center,#344144,#171c1d)}
+.dz-actions .btn{min-height:48px;border-radius:13px;font-weight:700}.dz-actions #dzOrder{background:#45b8c1;color:#101718;border-color:#45b8c1}
+@media(max-width:520px){.dz-head p{font-size:13px}.dz-stage{height:clamp(320px,48vh,460px);width:min(100%,390px);border-radius:18px}.dz-stage>img{padding:14px}.dz-tabs{margin-inline:auto}.dz-tools button{font-size:11px;padding:7px 9px}.dz-actions{grid-template-columns:1fr 1fr;gap:8px}.dz-actions .btn{font-size:12px;padding:10px 8px}}
 </style></head>
 <body><div class="inner-topbar"><button class="page-back" type="button" onclick="if(history.length>1)history.back();else location.href='index.html'" aria-label="رجوع">‹</button></div>
 <main class="container">
